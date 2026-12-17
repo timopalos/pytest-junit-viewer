@@ -1,17 +1,17 @@
 from pathlib import Path
 import json
-from urllib.request import Request, urlopen
+import subprocess
 
 from pytest_junit_viewer.charts import ChartPoint, svg_chart
 from pytest_junit_viewer.cli import main
 from pytest_junit_viewer.discover import discover, group_files
-from pytest_junit_viewer.html_report import render_report
 from pytest_junit_viewer.parse import parse_path, parse_xml
-from pytest_junit_viewer.server import render_viewer, start_server
+from pytest_junit_viewer.viewer_page import render_page
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "samples" / "junit.xml"
 EVIDENCE = ROOT / "samples" / "evidence"
+VIEWER_JS = ROOT / "src" / "pytest_junit_viewer" / "viewer.js"
 
 
 def test_sample_report_counts_and_does_not_let_stdout_override_properties():
@@ -72,26 +72,6 @@ def test_failure_message_supplies_measured_value():
     assert test.measured == 3.48
     assert test.maximum == 3.40
     assert test.measurement_name == "voltage"
-
-
-def test_html_report_is_dark_self_contained_and_escapes_text():
-    html = render_report(parse_path(SAMPLE))
-    assert "<body>" in html
-    assert 'class="light"' not in html
-    assert "#141820" in html
-    assert "Light theme" in html
-    assert "stdout from the sensor" in html
-    assert "stderr from the sensor" in html
-    assert "Passed" in html and "Failed" in html and "Errors" in html and "Skipped" in html
-    assert "0.123 s" in html
-    assert "<script>alert(1)</script>" not in html
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
-    assert "https://" not in html
-    assert "http://" not in html
-    assert "<svg" in html
-    assert 'rel="stylesheet"' not in html
-    assert "Measured" in html
-    assert "3.31" in html
 
 
 def test_chart_shows_limit_breach_on_dark_friendly_markup():
@@ -166,96 +146,115 @@ def test_case_insensitive_filename(tmp_path: Path):
     assert found[0].tests[0].classname == "c"
 
 
-def test_cli_writes_html_and_prints_the_path(tmp_path: Path, capsys):
-    output = tmp_path / "report.html"
-    code = main([str(SAMPLE), "-o", str(output)])
+def test_page_is_dark_and_chooses_the_folder_itself():
+    html = render_page()
+    assert "<body>" in html
+    assert 'class="light"' not in html
+    assert "#141820" in html
+    assert "Light theme" in html
+    assert 'id="folder"' in html
+    assert "webkitdirectory" in html
+    assert 'id="type"' in html
+    assert 'id="run"' in html
+    assert "Choose evidence folder" in html
+    assert "XMLHttpRequest" not in html
+    assert "fetch(" not in html
+    assert "/api/" not in html
+    assert "https://" not in html
+    assert "http://" not in html
+    assert 'rel="stylesheet"' not in html
+    assert "<script src=" not in html
+
+
+def test_cli_writes_the_page_without_a_folder(tmp_path: Path, capsys, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert main([]) == 0
     captured = capsys.readouterr()
-    assert code == 0
+    output = tmp_path / "pytest-junit-viewer.html"
     assert captured.out.strip() == str(output.resolve())
     text = output.read_text(encoding="utf-8")
+    assert "webkitdirectory" in text
     assert "#141820" in text
     assert "<body>" in text
 
 
-def test_cli_missing_file_and_directory(tmp_path: Path, capsys):
-    assert main([str(tmp_path / "missing.xml")]) == 2
+def test_cli_refuses_to_take_the_evidence_folder(capsys):
     assert main([str(EVIDENCE)]) == 2
+    assert main([str(SAMPLE)]) == 2
     error = capsys.readouterr().err
-    assert "serve" in error
+    assert "HTML page" in error
+    assert "Choose evidence folder" in error
+    assert "serve" not in error
 
 
-def test_server_page_api_and_chart():
-    httpd = start_server(EVIDENCE, "127.0.0.1", 0)
-    from threading import Thread
+def test_page_script_loads_an_evidence_folder_without_a_server():
+    files = []
+    for path in sorted(EVIDENCE.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = "evidence/" + path.relative_to(EVIDENCE).as_posix()
+        files.append({"path": relative, "text": path.read_text(encoding="utf-8")})
+    model = _run_page_script("buildModel", {"files": files})
+    assert [run["label"] for run in model["runs"]] == [
+        "2026-01-10",
+        "2026-01-11",
+        "2026-01-12",
+    ]
+    latest = model["runs"][2]
+    voltage = next(test for test in latest["tests"] if test["name"] == "test_voltage")
+    current = next(test for test in latest["tests"] if test["name"] == "test_current")
+    assert voltage["measured"] == 3.48
+    assert voltage["status"] == "failed"
+    assert voltage["maximum"] == 3.4
+    assert current["measured"] == 0.47
+    assert current["measurement_name"] == "current"
+    assert all("ignored.root" not in test["classname"] for run in model["runs"] for test in run["tests"])
+    single = _run_page_script(
+        "parseXml",
+        {"text": SAMPLE.read_text(encoding="utf-8")},
+    )
+    sample_voltage = next(test for test in single["tests"] if test["name"] == "test_voltage")
+    assert sample_voltage["measured"] == 3.31
+    failed = next(test for test in single["tests"] if test["name"] == "test_fails")
+    assert "<script>alert(1)</script>" in failed["detail"]
+    svg = _run_page_script(
+        "svgChart",
+        {
+            "points": [
+                {"label": "2026-01-10", "measured": 3.30, "target": 3.30, "minimum": 3.20, "maximum": 3.40},
+                {"label": "2026-01-12", "measured": 3.48, "target": 3.30, "minimum": 3.20, "maximum": 3.40},
+            ],
+            "title": "</svg><script>",
+        },
+    )
+    assert 'class="point outside"' in svg
+    assert "<script>" not in svg
+    assert "3.48" in svg
 
-    thread = Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    host, port = httpd.server_address[:2]
-    base = f"http://{host}:{port}"
-    try:
-        with urlopen(base + "/") as response:
-            html = response.read().decode("utf-8")
-        assert response.status == 200
-        assert "#141820" in html
-        assert "webkitdirectory" in html
-        assert "<body>" in html
-        assert 'class="light"' not in html
-        assert "Light theme" in html
-        assert "https://" not in html
-        start = html.index('<script type="application/json" id="model">') + len(
-            '<script type="application/json" id="model">'
-        )
-        end = html.index("</script>", start)
-        model = json.loads(html[start:end])
-        assert [run["label"] for run in model["runs"]] == [
-            "2026-01-10",
-            "2026-01-11",
-            "2026-01-12",
-        ]
-        with urlopen(base + "/api/evidence") as response:
-            again = json.load(response)
-        assert again["runs"][2]["tests"][0]["measured"] == 3.48
-        body = json.dumps(
-            {
-                "title": "voltage",
-                "points": [
-                    {"label": "2026-01-10", "measured": 3.30, "target": 3.30, "minimum": 3.20, "maximum": 3.40},
-                    {"label": "2026-01-12", "measured": 3.48, "target": 3.30, "minimum": 3.20, "maximum": 3.40},
-                ],
-            }
-        ).encode("utf-8")
-        request = Request(
-            base + "/api/chart",
-            data=body,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urlopen(request) as response:
-            chart = json.load(response)
-        assert 'class="point outside"' in chart["svg"]
-        posted = json.dumps(
-            {
-                "files": [
-                    {
-                        "path": "evidence/only-run/pytest.xml",
-                        "text": "<testsuite time=\"0.2\"><testcase classname=\"bench.power\" name=\"test_voltage\"><system-out>measurement=voltage measured=3.33 target=3.30 min=3.20 max=3.40</system-out></testcase></testsuite>",
-                    }
-                ]
-            }
-        ).encode("utf-8")
-        request = Request(
-            base + "/api/evidence",
-            data=posted,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urlopen(request) as response:
-            chosen = json.load(response)
-        assert chosen["runs"][0]["label"] == "only-run"
-        assert chosen["runs"][0]["tests"][0]["measured"] == 3.33
-        page = render_viewer({"evidence_path": "x", "runs": []})
-        assert "Choose evidence folder" in page
-    finally:
-        httpd.shutdown()
-        httpd.server_close()
-        thread.join(timeout=5)
+
+def _run_page_script(operation: str, payload: dict):
+    script = r"""
+const fs = require("fs");
+const vm = require("vm");
+const context = { console };
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
+const payload = JSON.parse(fs.readFileSync(0, "utf8"));
+let result;
+if (process.argv[2] === "buildModel") result = context.JUnitViewer.buildModel(payload.files);
+else if (process.argv[2] === "parseXml") result = context.JUnitViewer.parseXml(payload.text);
+else if (process.argv[2] === "svgChart") result = context.JUnitViewer.svgChart(payload.points, payload.title);
+else throw new Error("unknown operation");
+process.stdout.write(typeof result === "string" ? result : JSON.stringify(result));
+"""
+    completed = subprocess.run(
+        ["node", "-e", script, str(VIEWER_JS), operation],
+        input=json.dumps(payload),
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    if operation == "svgChart":
+        return completed.stdout
+    return json.loads(completed.stdout)

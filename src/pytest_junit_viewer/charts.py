@@ -2,7 +2,7 @@
 
 The drawing uses CSS classes so the page theme colors the series, the target,
 the limit band, and out-of-limit points. Microsoft Edge on Windows 10 renders
-this inline SVG from file:// and from the local server.
+this inline SVG. The HTML page draws the same kind of chart in the browser.
 """
 
 from __future__ import annotations

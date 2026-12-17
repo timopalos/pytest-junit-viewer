@@ -1,5 +1,20 @@
 # Changes
 
+## 0.2.0
+
+The evidence folder is chosen in the HTML page.
+
+- `pytest-junit-viewer` writes one self-contained HTML file and prints its path. Optional `--output` and `--open`. It does not take a folder or a JUnit file.
+- The page has the directory picker, the run selector, the test type selector, and the comparison charts. Microsoft Edge on Windows 10 can use that picker from `file://`. The page reads the chosen files in the browser.
+- There is no local server and no CLI path for the evidence folder.
+- The default theme is still dark. Light theme remains a button on the page.
+- The page still searches each run subfolder, recursively and without case sensitivity, for `junit.xml`, `pytest.xml`, and `results.xml`.
+
+### Verification
+
+- `python -m pytest`: 11 passed.
+- The page script, run without a server, loads `samples/evidence` and reports voltage 3.48 on 2026-01-12 as outside the 3.40 limit.
+
 ## 0.1.0
 
 First version of pytest-junit-viewer.

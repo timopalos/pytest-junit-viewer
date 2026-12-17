@@ -1,6 +1,6 @@
 # pytest-junit-viewer
 
-Turn a pytest JUnit XML file into one dark HTML report, or compare measured values across a folder of test runs. The report is self-contained: the CSS and the script are in the file, and it does not load anything from a CDN. The default theme is dark. A light theme is available from a button on the page and is not the default.
+Open one dark HTML page, choose an evidence folder in that page, and compare pytest measurements across test runs. The CSS and the script are in the file. It does not load anything from a CDN and it does not need a server. The default theme is dark. A light theme is available from a button on the page and is not the default.
 
 Python 3.10 or newer. The installed tool uses only the Python standard library.
 
@@ -22,36 +22,28 @@ uv pip install .
 
 Nothing is published to PyPI.
 
-## One JUnit file
+## Write the page
+
+The command only writes the HTML file. It does not take the evidence folder.
 
 ```
-pytest-junit-viewer junit.xml
+pytest-junit-viewer
 ```
 
-That writes `junit.html` next to the XML file and prints the HTML path. Open that path in Microsoft Edge on Windows 10, including as a `file://` URL. The page fits a 1366px-wide window.
+That writes `pytest-junit-viewer.html` in the current directory and prints its path. Open that file in Microsoft Edge on Windows 10, including as a `file://` URL. The layout fits a 1366px-wide window.
 
 ```
-pytest-junit-viewer junit.xml -o report.html
-pytest-junit-viewer junit.xml --open
+pytest-junit-viewer -o report.html
+pytest-junit-viewer --open
 ```
 
 `--open` is optional. On Windows it launches Microsoft Edge when Edge is installed. Otherwise it opens the default browser.
 
-The page shows passed, failed, errors, skipped, total, and duration, a status filter, and each test's message and captured output. When a test carries a measured value, the page also draws that value against its target and limits.
+## Choose the folder in the page
 
-## Evidence folder
+The page has **Choose evidence folder**. That control is a directory picker (`webkitdirectory`), which Microsoft Edge on Windows 10 supports from `file://`. The page reads the files the browser gives it. Nothing is uploaded.
 
-A comparison needs more than one file, and `file://` cannot read a folder. Start the local server and point it at the evidence folder:
-
-```
-pytest-junit-viewer serve evidence
-```
-
-The command listens on `127.0.0.1` port 8765 and prints a URL such as `http://127.0.0.1:8765/`. If that port is already in use, pass `--port`. On Windows it opens that URL in Edge. Add `--no-open` to skip the browser. The server is loopback only.
-
-The page can also switch folders with **Choose evidence folder**. That picker works from the local server. It does not work from a `file://` report.
-
-Pick a run and a test type. A test type is either a measurement name or a classname. The trend uses the selected run and every earlier run, ordered by the testsuite timestamp. It plots the measured value, the target, and the min/max limits, and it lists the count, mean, sample standard deviation, minimum, maximum, and how many points sit outside the limits. A separate chart shows every measurement in the selected run. Points outside the limits are marked on the chart.
+Pick a run and a test type. A test type is either a measurement name or a classname. The trend uses the selected run and every earlier run, ordered by the testsuite timestamp. It plots the measured value, the target, and the min/max limits, and it lists the count, mean, sample standard deviation, minimum, maximum, and how many points sit outside the limits. A separate chart shows every measurement in the selected run. Points outside the limits are marked on the chart. The selected run also lists passed, failed, errors, skipped, total, and duration, with a status filter and each test's message and captured output.
 
 `samples/evidence` is a three-run example:
 
@@ -73,9 +65,7 @@ Search rules:
 - Any other name is ignored. A report file placed directly in the evidence folder is ignored.
 - If one run folder contains more than one report, the test cases are combined.
 
-```
-pytest-junit-viewer serve samples\evidence
-```
+Open the HTML page and choose `samples\evidence`.
 
 ## How pytest writes junit.xml
 
@@ -146,9 +136,7 @@ def test_voltage():
 
 ## Edge on Windows 10
 
-The single-file report is inline HTML, CSS, and JavaScript. Edge can open it with `file://`. It does not use modules, a CDN, or `fetch`. Charts are inline SVG. The layout is a 1200px column, so it stays readable at 1366px.
-
-The multi-run page is the same dark theme, served over `http://127.0.0.1` so Edge can use the folder picker and ask the local server to draw charts. Both pages use CSS that Chromium Edge on Windows 10 supports (flexbox, CSS variables, inline SVG). The light theme is the **Light theme** button. The default background is dark (`#141820`) with light text, and chart series, targets, and limit bands use colors that stay visible on that background.
+The page is inline HTML, CSS, and JavaScript. Edge can open it with `file://`. It does not use modules, a CDN, or `fetch`. The folder picker and the charts run in the page. Charts are inline SVG. The layout is a 1200px column, so it stays readable at 1366px. CSS is limited to what Chromium Edge on Windows 10 supports (flexbox, CSS variables, inline SVG). The light theme is the **Light theme** button. The default background is dark (`#141820`) with light text, and chart series, targets, and limit bands use colors that stay visible on that background.
 
 ## Tests
 

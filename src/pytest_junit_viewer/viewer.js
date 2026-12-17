@@ -1,16 +1,652 @@
-(function () {
-  var data = JSON.parse(document.getElementById("model").textContent);
-  var state = { status: "all" };
+(function (root) {
+  var REPORT_NAMES = { "junit.xml": true, "pytest.xml": true, "results.xml": true };
+  var NAME_KEYS = ["measurement", "measurement_name", "metric", "test_type", "test_name"];
+  var MEASURED_KEYS = ["measured", "measured_value", "actual", "value", "result"];
+  var TARGET_KEYS = ["target", "nominal", "expected", "setpoint"];
+  var MINIMUM_KEYS = ["min", "minimum", "lower", "lower_limit", "lsl", "low"];
+  var MAXIMUM_KEYS = ["max", "maximum", "upper", "upper_limit", "usl", "high"];
+  var FIELD_FOR = {};
+  indexKeys(FIELD_FOR, NAME_KEYS, "name");
+  indexKeys(FIELD_FOR, MEASURED_KEYS, "measured");
+  indexKeys(FIELD_FOR, TARGET_KEYS, "target");
+  indexKeys(FIELD_FOR, MINIMUM_KEYS, "minimum");
+  indexKeys(FIELD_FOR, MAXIMUM_KEYS, "maximum");
 
-  function byId(id) {
-    return document.getElementById(id);
+  function indexKeys(table, keys, field) {
+    for (var i = 0; i < keys.length; i++) table[keys[i]] = field;
   }
 
-  function on(node, eventName, fn) {
-    if (node) {
-      node.addEventListener(eventName, fn);
+  function escapeHtml(text) {
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function decodeXml(text) {
+    return String(text)
+      .replace(/&#x([0-9a-fA-F]+);/g, function (_, hex) { return fromCode(parseInt(hex, 16)); })
+      .replace(/&#([0-9]+);/g, function (_, dec) { return fromCode(parseInt(dec, 10)); })
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&amp;/g, "&");
+  }
+
+  function fromCode(code) {
+    if (!(code >= 0)) return "";
+    try {
+      return String.fromCodePoint(code);
+    } catch (err) {
+      return "";
     }
   }
+
+  function localName(tag) {
+    var name = String(tag);
+    var brace = name.lastIndexOf("}");
+    if (brace >= 0) name = name.slice(brace + 1);
+    var colon = name.lastIndexOf(":");
+    if (colon >= 0) name = name.slice(colon + 1);
+    return name;
+  }
+
+  function parseAttribs(raw) {
+    var attrib = {};
+    var re = /([A-Za-z_:][\w:.-]*)\s*=\s*("([^"]*)"|'([^']*)')/g;
+    var match;
+    while ((match = re.exec(raw))) {
+      attrib[match[1]] = decodeXml(match[3] !== undefined ? match[3] : match[4]);
+    }
+    return attrib;
+  }
+
+  function parseTree(xml) {
+    var root = { name: "#root", attrib: {}, children: [], text: "" };
+    var stack = [root];
+    var re = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\/([^>\s]+)\s*>|<([^>\s/!?]+)([^>]*)>|([^<]+)/g;
+    var match;
+    while ((match = re.exec(xml))) {
+      if (match[0].indexOf("<!--") === 0) continue;
+      if (match[0].indexOf("<![CDATA[") === 0) {
+        stack[stack.length - 1].text += match[1];
+        continue;
+      }
+      if (match[2]) {
+        var closing = localName(match[2]);
+        while (stack.length > 1 && stack[stack.length - 1].name !== closing) stack.pop();
+        if (stack.length > 1) stack.pop();
+        continue;
+      }
+      if (match[3]) {
+        var rawAttrs = match[4] || "";
+        var selfClosing = /\/\s*$/.test(rawAttrs);
+        var el = {
+          name: localName(match[3]),
+          attrib: parseAttribs(rawAttrs.replace(/\/\s*$/, "")),
+          children: [],
+          text: ""
+        };
+        stack[stack.length - 1].children.push(el);
+        if (!selfClosing) stack.push(el);
+        continue;
+      }
+      if (match[5]) stack[stack.length - 1].text += decodeXml(match[5]);
+    }
+    return root;
+  }
+
+  function allText(el) {
+    var parts = [el.text || ""];
+    for (var i = 0; i < el.children.length; i++) parts.push(allText(el.children[i]));
+    return parts.join("");
+  }
+
+  function childrenNamed(el, name) {
+    var found = [];
+    for (var i = 0; i < el.children.length; i++) {
+      if (el.children[i].name === name) found.push(el.children[i]);
+    }
+    return found;
+  }
+
+  function floatAttr(value) {
+    if (value === undefined || value === null || value === "") return 0;
+    var number = parseFloat(value);
+    return number === number ? number : 0;
+  }
+
+  function parseXml(text) {
+    var tree = parseTree(text);
+    var doc = tree.children.length ? tree.children[0] : null;
+    while (doc && (doc.name === "xml" || doc.name.charAt(0) === "?")) doc = null;
+    if (!doc) return { error: "XML has no root element", tests: [], timestamp: "", suiteSeconds: null };
+    var suites = [];
+    if (doc.name === "testsuite") suites = [doc];
+    else if (doc.name === "testsuites") {
+      suites = childrenNamed(doc, "testsuite");
+      if (!suites.length) suites = [doc];
+    } else {
+      return { error: "Unsupported JUnit root <" + doc.name + ">", tests: [], timestamp: "", suiteSeconds: null };
+    }
+    var tests = [];
+    var timestamps = [];
+    var suiteSeconds = 0;
+    var sawTime = false;
+    for (var i = 0; i < suites.length; i++) {
+      var suite = suites[i];
+      var stamp = (suite.attrib.timestamp || "").replace(/^\s+|\s+$/g, "");
+      if (stamp) timestamps.push(stamp);
+      if (Object.prototype.hasOwnProperty.call(suite.attrib, "time")) {
+        suiteSeconds += floatAttr(suite.attrib.time);
+        sawTime = true;
+      }
+      var cases = childrenNamed(suite, "testcase");
+      for (var c = 0; c < cases.length; c++) tests.push(annotate(readCase(cases[c])));
+    }
+    timestamps.sort();
+    return {
+      error: "",
+      tests: tests,
+      timestamp: timestamps.length ? timestamps[0] : "",
+      suiteSeconds: sawTime ? suiteSeconds : null
+    };
+  }
+
+  function readCase(node) {
+    var failures = childrenNamed(node, "failure");
+    var errors = childrenNamed(node, "error");
+    var skipped = childrenNamed(node, "skipped");
+    var chosen = [];
+    var status = "passed";
+    if (errors.length) {
+      status = "error";
+      chosen = errors;
+    } else if (failures.length) {
+      status = "failed";
+      chosen = failures;
+    } else if (skipped.length) {
+      status = "skipped";
+      chosen = skipped;
+    }
+    var messages = [];
+    var details = [];
+    for (var i = 0; i < chosen.length; i++) {
+      var message = (chosen[i].attrib.message || "").replace(/^\s+|\s+$/g, "");
+      if (message) messages.push(message);
+      var detail = allText(chosen[i]).replace(/^\s+|\s+$/g, "");
+      if (detail) details.push(detail);
+    }
+    var outs = childrenNamed(node, "system-out");
+    var errs = childrenNamed(node, "system-err");
+    var properties = [];
+    var propParents = childrenNamed(node, "properties");
+    for (var p = 0; p < propParents.length; p++) {
+      var props = childrenNamed(propParents[p], "property");
+      for (var q = 0; q < props.length; q++) {
+        var prop = props[q];
+        var value = Object.prototype.hasOwnProperty.call(prop.attrib, "value") ? prop.attrib.value : allText(prop);
+        properties.push({ name: prop.attrib.name || "", value: value || "" });
+      }
+    }
+    return {
+      name: node.attrib.name || "",
+      classname: node.attrib.classname || "",
+      time: floatAttr(node.attrib.time),
+      status: status,
+      message: messages.join("\n"),
+      detail: details.join("\n"),
+      system_out: joinText(outs),
+      system_err: joinText(errs),
+      properties: properties,
+      file: node.attrib.file || "",
+      line: node.attrib.line || "",
+      measurement_name: null,
+      measured: null,
+      target: null,
+      minimum: null,
+      maximum: null
+    };
+  }
+
+  function joinText(nodes) {
+    var parts = [];
+    for (var i = 0; i < nodes.length; i++) {
+      var text = allText(nodes[i]).replace(/^\s+|\s+$/g, "");
+      if (text) parts.push(text);
+    }
+    return parts.join("\n");
+  }
+
+  function normalizeKey(key) {
+    var text = String(key).replace(/^\s+|\s+$/g, "").toLowerCase().replace(/[- .]/g, "_");
+    while (text.indexOf("__") >= 0) text = text.replace(/__/g, "_");
+    return text;
+  }
+
+  function parseNumber(value) {
+    var match = /^\s*([+-]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][+-]?\d+)?)/.exec(String(value));
+    if (!match) return null;
+    var number = parseFloat(match[1]);
+    return number === number ? number : null;
+  }
+
+  function setField(found, key, raw) {
+    var field = FIELD_FOR[key];
+    if (!field || Object.prototype.hasOwnProperty.call(found, field)) return;
+    if (field === "name") {
+      var text = String(raw).replace(/^\s+|\s+$/g, "");
+      if (text) found[field] = text;
+      return;
+    }
+    var number = parseNumber(raw);
+    if (number === null) return;
+    found[field] = number;
+  }
+
+  function takeText(found, blob) {
+    if (!blob) return;
+    var nameRe = /(measurement|measurement_name|metric|test_type|test_name)\s*=\s*([A-Za-z0-9_.+/-]+)/gi;
+    var valueRe = /([A-Za-z][A-Za-z0-9_.-]*)\s*=\s*([+-]?(?:\d+\.\d+|\d+|\.\d+)(?:[eE][+-]?\d+)?)/g;
+    var match;
+    if (!Object.prototype.hasOwnProperty.call(found, "name")) {
+      while ((match = nameRe.exec(blob))) {
+        if (match.index > 0 && /[A-Za-z0-9_]/.test(blob.charAt(match.index - 1))) continue;
+        setField(found, normalizeKey(match[1]), match[2]);
+      }
+    }
+    while ((match = valueRe.exec(blob))) {
+      if (match.index > 0 && /[A-Za-z0-9_]/.test(blob.charAt(match.index - 1))) continue;
+      setField(found, normalizeKey(match[1]), match[2]);
+    }
+  }
+
+  function annotate(test) {
+    var found = {};
+    for (var i = 0; i < test.properties.length; i++) {
+      setField(found, normalizeKey(test.properties[i].name), test.properties[i].value);
+    }
+    takeText(found, test.system_out);
+    takeText(found, test.system_err);
+    takeText(found, test.message);
+    takeText(found, test.detail);
+    test.measurement_name = found.name || null;
+    test.measured = objectHas(found, "measured") ? found.measured : null;
+    test.target = objectHas(found, "target") ? found.target : null;
+    test.minimum = objectHas(found, "minimum") ? found.minimum : null;
+    test.maximum = objectHas(found, "maximum") ? found.maximum : null;
+    return test;
+  }
+
+  function objectHas(obj, key) {
+    return Object.prototype.hasOwnProperty.call(obj, key);
+  }
+
+  function splitPath(path) {
+    var bits = String(path || "").replace(/\\/g, "/").split("/");
+    var clean = [];
+    for (var i = 0; i < bits.length; i++) {
+      if (bits[i] && bits[i] !== ".") clean.push(bits[i]);
+    }
+    return clean;
+  }
+
+  function isReport(path) {
+    var parts = splitPath(path);
+    if (!parts.length) return false;
+    return REPORT_NAMES[parts[parts.length - 1].toLowerCase()] === true;
+  }
+
+  function formatNumber(value) {
+    var text = Number(value).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+    if (text === "" || text === "-0") return "0";
+    return text;
+  }
+
+  function formatDuration(seconds) {
+    return formatNumber(seconds) + " s";
+  }
+
+  function summaryOf(tests, duration) {
+    var passed = 0, failed = 0, errors = 0, skipped = 0;
+    for (var i = 0; i < tests.length; i++) {
+      if (tests[i].status === "passed") passed += 1;
+      else if (tests[i].status === "failed") failed += 1;
+      else if (tests[i].status === "error") errors += 1;
+      else if (tests[i].status === "skipped") skipped += 1;
+    }
+    return {
+      passed: passed,
+      failed: failed,
+      errors: errors,
+      skipped: skipped,
+      total: tests.length,
+      duration: formatDuration(duration),
+      duration_seconds: duration
+    };
+  }
+
+  function groupFiles(files) {
+    var reports = [];
+    for (var i = 0; i < files.length; i++) {
+      if (files[i] && isReport(files[i].path)) reports.push(files[i]);
+    }
+    var partsList = [];
+    for (var r = 0; r < reports.length; r++) partsList.push(splitPath(reports[r].path));
+    var prepared = [];
+    var share = partsList.length > 0;
+    var head = share ? partsList[0][0] : "";
+    var deeper = false;
+    for (var p = 0; p < partsList.length; p++) {
+      if (!partsList[p].length || partsList[p][0] !== head) share = false;
+      if (partsList[p].length >= 3) deeper = true;
+    }
+    if (share && deeper) {
+      for (var s = 0; s < reports.length; s++) {
+        if (partsList[s].length >= 3) prepared.push({ file: reports[s], parts: partsList[s].slice(1) });
+      }
+    } else {
+      for (var n = 0; n < reports.length; n++) {
+        if (partsList[n].length >= 2) prepared.push({ file: reports[n], parts: partsList[n] });
+      }
+    }
+    var buckets = {};
+    var order = [];
+    for (var b = 0; b < prepared.length; b++) {
+      var label = prepared[b].parts[0];
+      if (!buckets[label]) {
+        buckets[label] = [];
+        order.push(label);
+      }
+      buckets[label].push(prepared[b].file);
+    }
+    var runs = [];
+    for (var u = 0; u < order.length; u++) runs.push(loadBucket(order[u], buckets[order[u]]));
+    return runs;
+  }
+
+  function loadBucket(label, items) {
+    var tests = [];
+    var errors = [];
+    var paths = [];
+    var timestamps = [];
+    var suiteSeconds = 0;
+    var sawTime = false;
+    for (var i = 0; i < items.length; i++) {
+      paths.push(items[i].path);
+      var report = parseXml(items[i].text || "");
+      if (report.error) {
+        errors.push(items[i].path + ": " + report.error);
+        continue;
+      }
+      for (var t = 0; t < report.tests.length; t++) {
+        report.tests[t].source = items[i].path;
+        tests.push(report.tests[t]);
+      }
+      if (report.timestamp) timestamps.push(report.timestamp);
+      if (report.suiteSeconds !== null) {
+        sawTime = true;
+        suiteSeconds += report.suiteSeconds;
+      }
+    }
+    if (!sawTime) {
+      suiteSeconds = 0;
+      for (var k = 0; k < tests.length; k++) suiteSeconds += tests[k].time;
+    }
+    timestamps.sort();
+    return {
+      label: label,
+      files: paths,
+      timestamp: timestamps.length ? timestamps[0] : "",
+      errors: errors,
+      summary: summaryOf(tests, suiteSeconds),
+      tests: tests
+    };
+  }
+
+  function buildModel(files) {
+    var runs = groupFiles(files || []);
+    runs.sort(function (a, b) {
+      var at = a.timestamp || "9999-99-99";
+      var bt = b.timestamp || "9999-99-99";
+      if (at < bt) return -1;
+      if (at > bt) return 1;
+      if (a.label < b.label) return -1;
+      if (a.label > b.label) return 1;
+      return 0;
+    });
+    return { runs: runs };
+  }
+
+  function svgChart(points, title) {
+    var width = 800;
+    var height = 280;
+    var padL = 56;
+    var padR = 16;
+    var padT = 32;
+    var padB = 48;
+    var label = escapeHtml(title || "Measured value");
+    var usable = [];
+    for (var i = 0; i < (points || []).length; i++) {
+      if (points[i] && typeof points[i].measured === "number") usable.push(points[i]);
+    }
+    if (!points || !points.length || !usable.length) {
+      return '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + label + '">' +
+        '<text class="chart-label" x="24" y="40">No measured values for this selection.</text></svg>';
+    }
+    var domain = chartDomain(points);
+    var xs = xPositions(points.length, width, padL, padR);
+    var parts = ['<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + label + '">', "<title>" + label + "</title>"];
+    var ticks = niceTicks(domain.lo, domain.hi);
+    for (var tick = 0; tick < ticks.length; tick++) {
+      var y = yOf(ticks[tick], domain, height, padT, padB);
+      parts.push('<line class="grid" x1="' + padL + '" y1="' + num(y) + '" x2="' + (width - padR) + '" y2="' + num(y) + '"/>');
+      parts.push('<text class="chart-label" x="' + (padL - 8) + '" y="' + num(y + 4) + '" text-anchor="end">' + escapeHtml(formatNumber(ticks[tick])) + "</text>");
+    }
+    parts.push(bandMarkup(points, xs, domain, height, padT, padB));
+    parts.push(referenceLine(points, xs, domain, height, padT, padB, "target", "target", padL, width - padR));
+    var measured = [];
+    for (var m = 0; m < points.length; m++) if (typeof points[m].measured === "number") measured.push(points[m].measured);
+    if (measured.length) {
+      var sum = 0;
+      for (var s = 0; s < measured.length; s++) sum += measured[s];
+      var mean = sum / measured.length;
+      var my = yOf(mean, domain, height, padT, padB);
+      parts.push('<line class="mean" x1="' + padL + '" y1="' + num(my) + '" x2="' + (width - padR) + '" y2="' + num(my) + '"/>');
+      parts.push('<text class="chart-label" x="' + (width - padR) + '" y="' + num(my - 6) + '" text-anchor="end">mean ' + escapeHtml(formatNumber(mean)) + "</text>");
+    }
+    parts.push(seriesLine(points, xs, domain, height, padT, padB));
+    for (var c = 0; c < points.length; c++) {
+      if (typeof points[c].measured !== "number") continue;
+      var outside = isOutside(points[c]);
+      var cy = yOf(points[c].measured, domain, height, padT, padB);
+      parts.push('<circle class="' + (outside ? "point outside" : "point") + '" cx="' + num(xs[c]) + '" cy="' + num(cy) + '" r="5"><title>' + escapeHtml(pointTip(points[c])) + "</title></circle>");
+    }
+    for (var lab = 0; lab < points.length; lab++) {
+      parts.push('<text class="chart-label" text-anchor="middle" x="' + num(xs[lab]) + '" y="' + (height - 18) + '">' + escapeHtml(shortLabel(points[lab].label || "")) + "</text>");
+    }
+    parts.push(legendMarkup(padL));
+    parts.push("</svg>");
+    return parts.join("");
+  }
+
+  function chartDomain(points) {
+    var lo = null;
+    var hi = null;
+    function consider(value) {
+      if (typeof value !== "number") return;
+      if (lo === null || value < lo) lo = value;
+      if (hi === null || value > hi) hi = value;
+    }
+    for (var i = 0; i < points.length; i++) {
+      consider(points[i].measured);
+      consider(points[i].target);
+      consider(points[i].minimum);
+      consider(points[i].maximum);
+    }
+    if (lo === null) return { lo: 0, hi: 1 };
+    if (lo === hi) {
+      lo -= 1;
+      hi += 1;
+    }
+    var pad = (hi - lo) * 0.12;
+    return { lo: lo - pad, hi: hi + pad };
+  }
+
+  function yOf(value, domain, height, padT, padB) {
+    return padT + (domain.hi - value) / (domain.hi - domain.lo) * (height - padT - padB);
+  }
+
+  function xPositions(count, width, padL, padR) {
+    var xs = [];
+    var inner = width - padL - padR;
+    for (var i = 0; i < count; i++) {
+      if (count === 1) xs.push(padL + inner / 2);
+      else xs.push(padL + inner * i / (count - 1));
+    }
+    return xs;
+  }
+
+  function niceTicks(lo, hi) {
+    var span = hi - lo;
+    if (!(span > 0)) return [lo, hi];
+    var raw = span / 3;
+    var magnitude = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+    var residual = raw / magnitude;
+    var nice = residual <= 1 ? 1 : residual <= 2 ? 2 : residual <= 5 ? 5 : 10;
+    var step = nice * magnitude;
+    var start = Math.ceil((lo + step * 1e-9) / step) * step;
+    var places = Math.max(0, Math.ceil(-Math.log(step) / Math.LN10 - 1e-9));
+    var ticks = [];
+    var value = start;
+    while (value < hi - step * 1e-9 && ticks.length < 8) {
+      ticks.push(Number(value.toFixed(places)));
+      value += step;
+    }
+    return ticks.length ? ticks : [lo, hi];
+  }
+
+  function bandMarkup(points, xs, domain, height, padT, padB) {
+    var segment = [];
+    var chunks = [];
+    function y(value) { return yOf(value, domain, height, padT, padB); }
+    function flush() {
+      if (segment.length === 1) {
+        var only = segment[0];
+        var top = Math.min(y(only.point.maximum), y(only.point.minimum));
+        var box = Math.abs(y(only.point.minimum) - y(only.point.maximum));
+        chunks.push('<rect class="band" x="' + num(only.x - 16) + '" y="' + num(top) + '" width="32" height="' + num(box) + '"/>');
+      } else if (segment.length >= 2) {
+        var forward = [];
+        var backward = [];
+        for (var i = 0; i < segment.length; i++) forward.push(num(segment[i].x) + "," + num(y(segment[i].point.maximum)));
+        for (var j = segment.length - 1; j >= 0; j--) backward.push(num(segment[j].x) + "," + num(y(segment[j].point.minimum)));
+        chunks.push('<polygon class="band" points="' + forward.join(" ") + " " + backward.join(" ") + '"/>');
+      }
+      segment = [];
+    }
+    for (var p = 0; p < points.length; p++) {
+      if (typeof points[p].minimum !== "number" || typeof points[p].maximum !== "number") {
+        flush();
+        continue;
+      }
+      segment.push({ x: xs[p], point: points[p] });
+    }
+    flush();
+    return chunks.join("");
+  }
+
+  function referenceLine(points, xs, domain, height, padT, padB, field, css, x0, x1) {
+    var values = [];
+    for (var i = 0; i < points.length; i++) if (typeof points[i][field] === "number") values.push(points[i][field]);
+    if (!values.length) return "";
+    var same = true;
+    for (var v = 1; v < values.length; v++) if (Math.abs(values[v] - values[0]) > 1e-9) same = false;
+    if (values.length === 1 || same) {
+      var y = yOf(values[0], domain, height, padT, padB);
+      return '<line class="' + css + '" x1="' + x0 + '" y1="' + num(y) + '" x2="' + x1 + '" y2="' + num(y) + '"/>';
+    }
+    return seriesField(points, xs, domain, height, padT, padB, field, css);
+  }
+
+  function seriesLine(points, xs, domain, height, padT, padB) {
+    return seriesField(points, xs, domain, height, padT, padB, "measured", "series");
+  }
+
+  function seriesField(points, xs, domain, height, padT, padB, field, css) {
+    var current = [];
+    var chunks = [];
+    function flush() {
+      if (current.length >= 2) chunks.push('<polyline class="' + css + '" points="' + current.join(" ") + '"/>');
+      current = [];
+    }
+    for (var i = 0; i < points.length; i++) {
+      if (typeof points[i][field] !== "number") {
+        flush();
+        continue;
+      }
+      current.push(num(xs[i]) + "," + num(yOf(points[i][field], domain, height, padT, padB)));
+    }
+    flush();
+    return chunks.join("");
+  }
+
+  function isOutside(point) {
+    if (typeof point.measured !== "number") return false;
+    if (typeof point.minimum === "number" && point.measured < point.minimum) return true;
+    if (typeof point.maximum === "number" && point.measured > point.maximum) return true;
+    return false;
+  }
+
+  function pointTip(point) {
+    var bits = [point.label || "", "measured " + formatNumber(point.measured)];
+    if (typeof point.target === "number") bits.push("target " + formatNumber(point.target));
+    if (typeof point.minimum === "number") bits.push("min " + formatNumber(point.minimum));
+    if (typeof point.maximum === "number") bits.push("max " + formatNumber(point.maximum));
+    if (isOutside(point)) bits.push("outside limits");
+    return bits.join(", ");
+  }
+
+  function shortLabel(label) {
+    var text = String(label).replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+    if (text.length <= 18) return text;
+    return text.slice(0, 17) + "...";
+  }
+
+  function legendMarkup(x) {
+    var y = 16;
+    var items = [["series", "Measured"], ["target", "Target"], ["band", "Limits"], ["mean", "Mean"]];
+    var parts = [];
+    var cursor = x;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i][0] === "band") parts.push('<rect class="band" x="' + num(cursor) + '" y="' + (y - 6) + '" width="18" height="12"/>');
+      else parts.push('<line class="' + items[i][0] + '" x1="' + num(cursor) + '" y1="' + y + '" x2="' + num(cursor + 18) + '" y2="' + y + '"/>');
+      parts.push('<text class="chart-label" x="' + num(cursor + 22) + '" y="' + (y + 4) + '">' + items[i][1] + "</text>");
+      cursor += 22 + 8 * items[i][1].length;
+    }
+    return parts.join("");
+  }
+
+  function num(value) {
+    return Number(value).toFixed(2);
+  }
+
+  root.JUnitViewer = {
+    buildModel: buildModel,
+    groupFiles: groupFiles,
+    parseXml: parseXml,
+    svgChart: svgChart
+  };
+
+  if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
+
+  var data = { runs: [] };
+  var state = { status: "all" };
+
+  function byId(id) { return document.getElementById(id); }
+  function on(node, eventName, fn) { if (node) node.addEventListener(eventName, fn); }
 
   on(byId("theme"), "click", function () {
     var theme = byId("theme");
@@ -29,11 +665,8 @@
       state.status = this.getAttribute("data-filter");
       var all = document.querySelectorAll("[data-filter]");
       for (var j = 0; j < all.length; j++) {
-        if (all[j].getAttribute("data-filter") === state.status) {
-          all[j].classList.add("is-active");
-        } else {
-          all[j].classList.remove("is-active");
-        }
+        if (all[j].getAttribute("data-filter") === state.status) all[j].classList.add("is-active");
+        else all[j].classList.remove("is-active");
       }
       applyFilter();
     });
@@ -41,23 +674,20 @@
 
   function runIndex() {
     var value = byId("run").value;
-    if (value === "") {
-      return -1;
-    }
+    if (value === "") return -1;
     return parseInt(value, 10);
   }
 
   function typeSelection() {
     var value = byId("type").value;
     var splitAt = value.indexOf("\n");
-    if (splitAt < 0) {
-      return null;
-    }
+    if (splitAt < 0) return null;
     return { kind: value.slice(0, splitAt), value: value.slice(splitAt + 1) };
   }
 
   function fillRuns() {
     var select = byId("run");
+    var previous = select.value;
     select.innerHTML = "";
     var runs = data.runs || [];
     for (var i = 0; i < runs.length; i++) {
@@ -66,9 +696,15 @@
       opt.textContent = runs[i].label;
       select.appendChild(opt);
     }
-    if (runs.length) {
-      select.value = String(runs.length - 1);
-    }
+    if (previous && select.querySelector('option[value="' + previous + '"]')) select.value = previous;
+    else if (runs.length) select.value = String(runs.length - 1);
+  }
+
+  function addOption(seen, options, kind, value, label) {
+    var key = kind + "\n" + value;
+    if (seen[key]) return;
+    seen[key] = true;
+    options.push({ value: key, label: label });
   }
 
   function fillTypes() {
@@ -82,12 +718,8 @@
       var tests = runs[i].tests || [];
       for (var j = 0; j < tests.length; j++) {
         var test = tests[j];
-        if (test.measurement_name) {
-          addOption(seen, options, "measurement", test.measurement_name, "Measurement: " + test.measurement_name);
-        }
-        if (test.classname) {
-          addOption(seen, options, "classname", test.classname, "Class: " + test.classname);
-        }
+        if (test.measurement_name) addOption(seen, options, "measurement", test.measurement_name, "Measurement: " + test.measurement_name);
+        if (test.classname) addOption(seen, options, "classname", test.classname, "Class: " + test.classname);
       }
     }
     for (var k = 0; k < options.length; k++) {
@@ -97,92 +729,28 @@
       select.appendChild(opt);
     }
     var kept = false;
-    for (var n = 0; n < options.length; n++) {
-      if (options[n].value === previous) {
-        kept = true;
-      }
-    }
-    if (kept) {
-      select.value = previous;
-    } else if (options.length) {
-      select.selectedIndex = 0;
-    }
-  }
-
-  function addOption(seen, options, kind, value, label) {
-    var key = kind + "\n" + value;
-    if (seen[key]) {
-      return;
-    }
-    seen[key] = true;
-    options.push({ value: key, label: label });
+    for (var n = 0; n < options.length; n++) if (options[n].value === previous) kept = true;
+    if (kept) select.value = previous;
+    else if (options.length) select.selectedIndex = 0;
   }
 
   function matches(test, sel) {
-    if (!sel) {
-      return false;
-    }
-    if (sel.kind === "classname") {
-      return test.classname === sel.value;
-    }
-    if (sel.kind === "measurement") {
-      return test.measurement_name === sel.value;
-    }
+    if (!sel) return false;
+    if (sel.kind === "classname") return test.classname === sel.value;
+    if (sel.kind === "measurement") return test.measurement_name === sel.value;
     return false;
   }
 
-  function num(value) {
-    return typeof value === "number" ? value : null;
-  }
+  function numOrNull(value) { return typeof value === "number" ? value : null; }
 
   function pointFrom(test, label) {
     return {
       label: label,
-      measured: num(test.measured),
-      target: num(test.target),
-      minimum: num(test.minimum),
-      maximum: num(test.maximum)
+      measured: numOrNull(test.measured),
+      target: numOrNull(test.target),
+      minimum: numOrNull(test.minimum),
+      maximum: numOrNull(test.maximum)
     };
-  }
-
-  function isOutside(point) {
-    if (point.measured === null) {
-      return false;
-    }
-    if (point.minimum !== null && point.measured < point.minimum) {
-      return true;
-    }
-    if (point.maximum !== null && point.measured > point.maximum) {
-      return true;
-    }
-    return false;
-  }
-
-  function drawChart(host, points, title) {
-    var token = String(Math.random());
-    host.setAttribute("data-token", token);
-    host.textContent = "Drawing chart...";
-    var xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/chart");
-    xhr.setRequestHeader("Content-Type", "application/json");
-    xhr.onload = function () {
-      if (host.getAttribute("data-token") !== token) {
-        return;
-      }
-      if (xhr.status === 200) {
-        var payload = JSON.parse(xhr.responseText);
-        host.innerHTML = payload.svg;
-      } else {
-        host.textContent = "Chart failed.";
-      }
-    };
-    xhr.onerror = function () {
-      if (host.getAttribute("data-token") !== token) {
-        return;
-      }
-      host.textContent = "Chart failed.";
-    };
-    xhr.send(JSON.stringify({ title: title, points: points }));
   }
 
   function statChip(label, value) {
@@ -197,23 +765,15 @@
     return div;
   }
 
-  function formatNum(value) {
-    return String(Math.round(value * 10000) / 10000);
-  }
-
   function renderStats(points) {
     var box = byId("stats");
     box.innerHTML = "";
     var values = [];
     var outCount = 0;
     for (var i = 0; i < points.length; i++) {
-      if (points[i].measured === null) {
-        continue;
-      }
+      if (points[i].measured === null) continue;
       values.push(points[i].measured);
-      if (isOutside(points[i])) {
-        outCount += 1;
-      }
+      if (isOutside(points[i])) outCount += 1;
     }
     if (!values.length) {
       box.textContent = "No measured values for this test type in the selected run or earlier runs.";
@@ -224,27 +784,21 @@
     var hi = values[0];
     for (var j = 0; j < values.length; j++) {
       sum += values[j];
-      if (values[j] < lo) {
-        lo = values[j];
-      }
-      if (values[j] > hi) {
-        hi = values[j];
-      }
+      if (values[j] < lo) lo = values[j];
+      if (values[j] > hi) hi = values[j];
     }
     var mean = sum / values.length;
     var variance = 0;
-    if (values.length > 1) {
-      for (var k = 0; k < values.length; k++) {
-        var delta = values[k] - mean;
-        variance += delta * delta;
-      }
+    for (var k = 0; k < values.length; k++) {
+      var delta = values[k] - mean;
+      variance += delta * delta;
     }
     var stdev = values.length > 1 ? Math.sqrt(variance / (values.length - 1)) : null;
     box.appendChild(statChip("Points", String(values.length)));
-    box.appendChild(statChip("Mean", formatNum(mean)));
-    box.appendChild(statChip("Stdev", stdev === null ? "n/a" : formatNum(stdev)));
-    box.appendChild(statChip("Min", formatNum(lo)));
-    box.appendChild(statChip("Max", formatNum(hi)));
+    box.appendChild(statChip("Mean", formatNumber(mean)));
+    box.appendChild(statChip("Stdev", stdev === null ? "n/a" : formatNumber(stdev)));
+    box.appendChild(statChip("Min", formatNumber(lo)));
+    box.appendChild(statChip("Max", formatNumber(hi)));
     box.appendChild(statChip("Outside limits", String(outCount)));
   }
 
@@ -252,17 +806,8 @@
     var host = byId("summary");
     host.innerHTML = "";
     var summary = run.summary || {};
-    var items = [
-      ["Passed", summary.passed],
-      ["Failed", summary.failed],
-      ["Errors", summary.errors],
-      ["Skipped", summary.skipped],
-      ["Total", summary.total],
-      ["Duration", summary.duration]
-    ];
-    for (var i = 0; i < items.length; i++) {
-      host.appendChild(statChip(items[i][0], String(items[i][1])));
-    }
+    var items = [["Passed", summary.passed], ["Failed", summary.failed], ["Errors", summary.errors], ["Skipped", summary.skipped], ["Total", summary.total], ["Duration", summary.duration]];
+    for (var i = 0; i < items.length; i++) host.appendChild(statChip(items[i][0], String(items[i][1])));
     if (run.errors && run.errors.length) {
       var note = document.createElement("p");
       note.className = "banner";
@@ -272,9 +817,7 @@
   }
 
   function addBlock(parent, title, text) {
-    if (!text) {
-      return;
-    }
+    if (!text) return;
     var heading = document.createElement("p");
     var strong = document.createElement("b");
     strong.textContent = title;
@@ -295,32 +838,19 @@
     var meta = document.createElement("p");
     meta.className = "meta";
     var status = test.status || "";
-    var label = status.charAt(0).toUpperCase() + status.slice(1);
-    var bits = [label, test.classname || "no classname", String(test.time) + " s"];
-    if (test.file) {
-      bits.push(test.line ? test.file + ":" + test.line : test.file);
-    }
+    var bits = [status.charAt(0).toUpperCase() + status.slice(1), test.classname || "no classname", formatDuration(test.time || 0)];
+    if (test.file) bits.push(test.line ? test.file + ":" + test.line : test.file);
     meta.textContent = bits.join(" · ");
     article.appendChild(meta);
     if (test.measured !== null || test.target !== null || test.minimum !== null || test.maximum !== null) {
       var row = document.createElement("p");
       row.className = "measure";
       var parts = [];
-      if (test.measurement_name) {
-        parts.push("Measurement " + test.measurement_name);
-      }
-      if (typeof test.measured === "number") {
-        parts.push("Measured " + test.measured);
-      }
-      if (typeof test.target === "number") {
-        parts.push("Target " + test.target);
-      }
-      if (typeof test.minimum === "number") {
-        parts.push("Min " + test.minimum);
-      }
-      if (typeof test.maximum === "number") {
-        parts.push("Max " + test.maximum);
-      }
+      if (test.measurement_name) parts.push("Measurement " + test.measurement_name);
+      if (typeof test.measured === "number") parts.push("Measured " + formatNumber(test.measured));
+      if (typeof test.target === "number") parts.push("Target " + formatNumber(test.target));
+      if (typeof test.minimum === "number") parts.push("Min " + formatNumber(test.minimum));
+      if (typeof test.maximum === "number") parts.push("Max " + formatNumber(test.maximum));
       row.textContent = parts.join(" · ");
       if (isOutside(pointFrom(test, ""))) {
         var flag = document.createElement("span");
@@ -354,13 +884,9 @@
   function applyFilter() {
     var articles = document.querySelectorAll("#tests article");
     for (var i = 0; i < articles.length; i++) {
-      var status = articles[i].getAttribute("data-status");
-      var show = state.status === "all" || status === state.status;
-      if (show) {
-        articles[i].classList.remove("is-hidden");
-      } else {
-        articles[i].classList.add("is-hidden");
-      }
+      var show = state.status === "all" || articles[i].getAttribute("data-status") === state.status;
+      if (show) articles[i].classList.remove("is-hidden");
+      else articles[i].classList.add("is-hidden");
     }
   }
 
@@ -372,23 +898,25 @@
       host.textContent = "This run has no test cases.";
       return;
     }
-    for (var i = 0; i < tests.length; i++) {
-      host.appendChild(testArticle(tests[i]));
-    }
+    for (var i = 0; i < tests.length; i++) host.appendChild(testArticle(tests[i]));
     applyFilter();
   }
 
+  function drawChart(host, points, title) {
+    host.innerHTML = svgChart(points, title);
+  }
+
   function render() {
-    var path = byId("evidence-path");
-    path.textContent = data.evidence_path || "";
     var runs = data.runs || [];
     var index = runIndex();
+    byId("folder-label").textContent = data.folderLabel || "No evidence folder chosen yet.";
     if (index < 0 || !runs.length) {
-      byId("summary").textContent = "No run folders with junit.xml, pytest.xml, or results.xml were found.";
+      byId("summary").textContent = "Choose an evidence folder. Each subfolder is one test run, with junit.xml, pytest.xml, or results.xml inside it.";
       byId("stats").textContent = "";
       byId("trend").textContent = "";
       byId("run-charts").textContent = "";
       byId("tests").textContent = "";
+      byId("trend-caption").textContent = "";
       return;
     }
     var run = runs[index];
@@ -399,15 +927,11 @@
       var tests = runs[i].tests || [];
       var matched = [];
       for (var j = 0; j < tests.length; j++) {
-        if (matches(tests[j], sel) && num(tests[j].measured) !== null) {
-          matched.push(tests[j]);
-        }
+        if (matches(tests[j], sel) && typeof tests[j].measured === "number") matched.push(tests[j]);
       }
       for (var k = 0; k < matched.length; k++) {
         var label = runs[i].label;
-        if (matched.length > 1) {
-          label = label + " " + matched[k].name;
-        }
+        if (matched.length > 1) label = label + " " + matched[k].name;
         trendPoints.push(pointFrom(matched[k], label));
       }
     }
@@ -415,14 +939,11 @@
     byId("trend-caption").textContent = "Measured " + typeLabel + " on the selected run and earlier runs, against target and limits.";
     renderStats(trendPoints);
     drawChart(byId("trend"), trendPoints, typeLabel);
-
     var groups = {};
     var order = [];
     var runTests = run.tests || [];
     for (var t = 0; t < runTests.length; t++) {
-      if (num(runTests[t].measured) === null) {
-        continue;
-      }
+      if (typeof runTests[t].measured !== "number") continue;
       var key = runTests[t].measurement_name || ((runTests[t].classname || "") + " " + (runTests[t].name || ""));
       if (!groups[key]) {
         groups[key] = [];
@@ -432,9 +953,7 @@
     }
     var host = byId("run-charts");
     host.innerHTML = "";
-    if (!order.length) {
-      host.textContent = "This run has no measured values.";
-    }
+    if (!order.length) host.textContent = "This run has no measured values.";
     for (var g = 0; g < order.length; g++) {
       var block = document.createElement("div");
       block.className = "panel";
@@ -450,12 +969,11 @@
     renderTests(run);
   }
 
-  function showError(message) {
-    byId("error").textContent = message;
-  }
+  function showError(message) { byId("error").textContent = message || ""; }
 
-  function loadModel(model) {
+  function loadModel(model, folderLabel) {
     data = model;
+    data.folderLabel = folderLabel;
     showError("");
     fillRuns();
     fillTypes();
@@ -464,32 +982,14 @@
 
   on(byId("run"), "change", render);
   on(byId("type"), "change", render);
-  on(byId("reload"), "click", function () {
-    var xhr = new XMLHttpRequest();
-    xhr.open("GET", "/api/evidence");
-    xhr.onload = function () {
-      if (xhr.status === 200) {
-        loadModel(JSON.parse(xhr.responseText));
-      } else {
-        showError("Could not reload the served folder.");
-      }
-    };
-    xhr.send();
-  });
-
   on(byId("folder"), "change", function () {
     var input = byId("folder");
     var files = input.files;
-    var wanted = { "junit.xml": true, "pytest.xml": true, "results.xml": true };
     var jobs = [];
     for (var i = 0; i < files.length; i++) {
       var file = files[i];
       var rel = String(file.webkitRelativePath || file.name).replace(/\\/g, "/");
-      var pieces = rel.split("/");
-      var base = pieces[pieces.length - 1].toLowerCase();
-      if (!wanted[base]) {
-        continue;
-      }
+      if (!isReport(rel)) continue;
       jobs.push({ file: file, path: rel });
     }
     if (!jobs.length) {
@@ -498,50 +998,22 @@
     }
     var pending = jobs.length;
     var payload = [];
+    var folderLabel = jobs[0].path.split("/")[0] || "Evidence folder";
     for (var j = 0; j < jobs.length; j++) {
       readJob(jobs[j], function (item) {
         payload.push(item);
         pending -= 1;
-        if (pending === 0) {
-          postFiles(payload);
-        }
+        if (pending === 0) loadModel(buildModel(payload), folderLabel);
       });
     }
   });
 
   function readJob(job, done) {
     var reader = new FileReader();
-    reader.onload = function () {
-      done({ path: job.path, text: String(reader.result || "") });
-    };
-    reader.onerror = function () {
-      done({ path: job.path, text: "" });
-    };
+    reader.onload = function () { done({ path: job.path, text: String(reader.result || "") }); };
+    reader.onerror = function () { done({ path: job.path, text: "" }); };
     reader.readAsText(job.file);
   }
 
-  function postFiles(files) {
-    var xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/evidence");
-    xhr.setRequestHeader("Content-Type", "application/json");
-    xhr.onload = function () {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        var model = JSON.parse(xhr.responseText);
-        if (!model.evidence_path) {
-          model.evidence_path = "Chosen folder";
-        }
-        loadModel(model);
-      } else {
-        showError(xhr.responseText || "Could not read that folder.");
-      }
-    };
-    xhr.onerror = function () {
-      showError("Could not send the folder to the local server.");
-    };
-    xhr.send(JSON.stringify({ files: files }));
-  }
-
-  fillRuns();
-  fillTypes();
   render();
-})();
+})(typeof globalThis !== "undefined" ? globalThis : this);

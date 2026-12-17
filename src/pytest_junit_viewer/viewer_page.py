@@ -1,7 +1,64 @@
-"""Viewer script loaded with the package."""
+"""One self-contained HTML page. The evidence folder is chosen in the page."""
 
 from __future__ import annotations
 
 from importlib.resources import files
 
+from pytest_junit_viewer.theme import CSS
+
 SCRIPT = files("pytest_junit_viewer").joinpath("viewer.js").read_text(encoding="utf-8")
+
+
+def render_page() -> str:
+    if "</script" in SCRIPT.lower():
+        raise RuntimeError("The viewer script cannot contain a closing script tag.")
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pytest junit viewer</title>
+<style>
+{CSS}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<div>
+<h1>pytest junit viewer</h1>
+<p id="folder-label" class="sub">No evidence folder chosen yet.</p>
+</div>
+<button id="theme" type="button">Light theme</button>
+</header>
+<div class="controls">
+<label class="button" for="folder">Choose evidence folder</label>
+<input id="folder" type="file" webkitdirectory directory multiple>
+<label>Run <select id="run"></select></label>
+<label>Test type <select id="type"></select></label>
+</div>
+<p class="sub">Open this file in Microsoft Edge, including from a file:// address. Choose the evidence folder here. Each subfolder is one test run. Then choose a test type, a measurement name or a classname, and the charts compare that measurement on the selected run and earlier runs. The page is dark by default and does not contact a server.</p>
+<p id="error" class="banner"></p>
+<section id="summary" class="summary" aria-label="Summary"></section>
+<h2>Across runs</h2>
+<p id="trend-caption" class="sub"></p>
+<div id="stats" class="summary"></div>
+<div id="trend" class="chart"></div>
+<h2>This run</h2>
+<div id="run-charts"></div>
+<h2>Tests</h2>
+<div class="filters">
+<button type="button" data-filter="all" class="is-active">All</button>
+<button type="button" data-filter="passed">Passed</button>
+<button type="button" data-filter="failed">Failed</button>
+<button type="button" data-filter="error">Errors</button>
+<button type="button" data-filter="skipped">Skipped</button>
+</div>
+<div id="tests"></div>
+</div>
+<script>
+{SCRIPT}
+</script>
+</body>
+</html>
+"""

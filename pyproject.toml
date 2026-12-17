@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pytest-junit-viewer"
-version = "0.1.0"
-description = "Dark HTML viewer for pytest JUnit XML, including multi-run measurement comparison."
+version = "0.2.0"
+description = "Dark self-contained HTML page that compares pytest JUnit runs from a folder you pick in the page."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
