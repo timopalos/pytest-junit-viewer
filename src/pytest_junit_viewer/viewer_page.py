@@ -44,6 +44,9 @@ def render_page() -> str:
 <p id="trend-caption" class="sub"></p>
 <div id="stats" class="summary"></div>
 <div id="trend" class="chart"></div>
+<h2>Properties across runs</h2>
+<p class="sub">Each JUnit property on the selected test type, and whether its value changes between runs. Suite properties from those runs are included.</p>
+<div id="property-changes"></div>
 <h2>This run</h2>
 <div id="run-charts"></div>
 <h2>Tests</h2>

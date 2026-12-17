@@ -237,6 +237,64 @@ def test_test_type_in_several_runs_keeps_measured_target_and_limits():
     assert points[1]["maximum"] == 3.4
 
 
+def test_properties_are_listed_and_compared_across_runs():
+    fixture = Path("/cursor/stores/self/docs/pytest-junit-examples/output-and-properties.xml")
+    parsed = _run_page_script("parseXml", {"text": fixture.read_text(encoding="utf-8")})
+    streams = next(test for test in parsed["tests"] if test["name"] == "test_captured_streams")
+    failed = next(test for test in parsed["tests"] if test["name"] == "test_failure_with_stdout")
+    assert streams["properties"] == [
+        {"name": "requirement", "value": "REQ-15"},
+        {"name": "component", "value": "billing"},
+    ]
+    assert {"name": "requirement", "value": "REQ-22 <tax>"} in failed["properties"]
+    suite = {item["name"]: item["value"] for item in parsed["suiteProperties"]}
+    assert suite["BUILD_ID"] == "88421"
+    assert suite["BRANCH"] == "feature/quotes & <angles>"
+
+    model = _run_page_script("buildModel", {"files": _evidence_files()})
+    changes = _run_page_script(
+        "collectPropertyChanges",
+        {"runs": model["runs"], "kind": "test", "value": "test_voltage"},
+    )
+    assert changes["runs"] == ["2026-01-10", "2026-01-11", "2026-01-12"]
+    measured = next(row for row in changes["rows"] if row["name"] == "measured" and row["scope"] == "testcase")
+    target = next(row for row in changes["rows"] if row["name"] == "target" and row["scope"] == "testcase")
+    assert measured["values"] == ["3.30", "3.36", ""]
+    assert measured["changed"] is True
+    assert target["values"] == ["3.30", "3.30", "3.30"]
+    assert target["changed"] is False
+    lower = next(row for row in changes["rows"] if row["name"] == "lower_limit")
+    assert lower["values"][1] == "3.20"
+    assert lower["changed"] is True
+    trend = _run_page_script(
+        "collectTrend",
+        {"runs": model["runs"], "kind": "test", "value": "test_voltage"},
+    )
+    assert [point["run"] for point in trend] == changes["runs"]
+
+    second = fixture.read_text(encoding="utf-8").replace("REQ-15", "REQ-15b").replace("88421", "88422")
+    varied = _run_page_script(
+        "buildModel",
+        {
+            "files": [
+                {"path": "evidence/run-a/junit.xml", "text": fixture.read_text(encoding="utf-8")},
+                {"path": "evidence/run-b/results.xml", "text": second},
+            ]
+        },
+    )
+    requirement = _run_page_script(
+        "collectPropertyChanges",
+        {"runs": varied["runs"], "kind": "test", "value": "test_captured_streams"},
+    )
+    row = next(item for item in requirement["rows"] if item["name"] == "requirement" and item["scope"] == "testcase")
+    assert row["values"] == ["REQ-15", "REQ-15b"]
+    assert row["changed"] is True
+    build = next(item for item in requirement["rows"] if item["name"] == "BUILD_ID" and item["scope"] == "suite")
+    assert build["values"] == ["88421", "88422"]
+    assert build["changed"] is True
+    assert requirement["runs"] == ["run-a", "run-b"]
+
+
 def _evidence_files():
     files = []
     for path in sorted(EVIDENCE.rglob("*")):
@@ -303,6 +361,7 @@ if (process.argv[2] === "buildModel") result = context.JUnitViewer.buildModel(pa
 else if (process.argv[2] === "parseXml") result = context.JUnitViewer.parseXml(payload.text);
 else if (process.argv[2] === "svgChart") result = context.JUnitViewer.svgChart(payload.points, payload.title);
 else if (process.argv[2] === "collectTrend") result = context.JUnitViewer.collectTrend(payload.runs, payload.kind, payload.value);
+else if (process.argv[2] === "collectPropertyChanges") result = context.JUnitViewer.collectPropertyChanges(payload.runs, payload.kind, payload.value);
 else throw new Error("unknown operation");
 process.stdout.write(typeof result === "string" ? result : JSON.stringify(result));
 """

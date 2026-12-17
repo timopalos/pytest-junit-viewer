@@ -122,17 +122,18 @@
     var tree = parseTree(text);
     var doc = tree.children.length ? tree.children[0] : null;
     while (doc && (doc.name === "xml" || doc.name.charAt(0) === "?")) doc = null;
-    if (!doc) return { error: "XML has no root element", tests: [], timestamp: "", suiteSeconds: null };
+    if (!doc) return { error: "XML has no root element", tests: [], timestamp: "", suiteSeconds: null, suiteProperties: [] };
     var suites = [];
     if (doc.name === "testsuite") suites = [doc];
     else if (doc.name === "testsuites") {
       suites = childrenNamed(doc, "testsuite");
       if (!suites.length) suites = [doc];
     } else {
-      return { error: "Unsupported JUnit root <" + doc.name + ">", tests: [], timestamp: "", suiteSeconds: null };
+      return { error: "Unsupported JUnit root <" + doc.name + ">", tests: [], timestamp: "", suiteSeconds: null, suiteProperties: [] };
     }
     var tests = [];
     var timestamps = [];
+    var suiteProperties = [];
     var suiteSeconds = 0;
     var sawTime = false;
     for (var i = 0; i < suites.length; i++) {
@@ -143,6 +144,7 @@
         suiteSeconds += floatAttr(suite.attrib.time);
         sawTime = true;
       }
+      suiteProperties = suiteProperties.concat(readPropertyElements(suite));
       var cases = childrenNamed(suite, "testcase");
       for (var c = 0; c < cases.length; c++) tests.push(annotate(readCase(cases[c])));
     }
@@ -151,8 +153,23 @@
       error: "",
       tests: tests,
       timestamp: timestamps.length ? timestamps[0] : "",
-      suiteSeconds: sawTime ? suiteSeconds : null
+      suiteSeconds: sawTime ? suiteSeconds : null,
+      suiteProperties: suiteProperties
     };
+  }
+
+  function readPropertyElements(node) {
+    var properties = [];
+    var propParents = childrenNamed(node, "properties");
+    for (var p = 0; p < propParents.length; p++) {
+      var props = childrenNamed(propParents[p], "property");
+      for (var q = 0; q < props.length; q++) {
+        var prop = props[q];
+        var value = Object.prototype.hasOwnProperty.call(prop.attrib, "value") ? prop.attrib.value : allText(prop);
+        properties.push({ name: prop.attrib.name || "", value: value || "" });
+      }
+    }
+    return properties;
   }
 
   function readCase(node) {
@@ -181,15 +198,15 @@
     }
     var outs = childrenNamed(node, "system-out");
     var errs = childrenNamed(node, "system-err");
-    var properties = [];
-    var propParents = childrenNamed(node, "properties");
-    for (var p = 0; p < propParents.length; p++) {
-      var props = childrenNamed(propParents[p], "property");
-      for (var q = 0; q < props.length; q++) {
-        var prop = props[q];
-        var value = Object.prototype.hasOwnProperty.call(prop.attrib, "value") ? prop.attrib.value : allText(prop);
-        properties.push({ name: prop.attrib.name || "", value: value || "" });
+    var properties = readPropertyElements(node);
+    var skipAttr = { name: 1, classname: 1, time: 1, file: 1, line: 1, assertions: 1, status: 1, result: 1 };
+    for (var attr in node.attrib) {
+      if (!Object.prototype.hasOwnProperty.call(node.attrib, attr) || skipAttr[attr]) continue;
+      var already = false;
+      for (var existing = 0; existing < properties.length; existing++) {
+        if (properties[existing].name === attr) already = true;
       }
+      if (!already) properties.push({ name: attr, value: node.attrib[attr] || "" });
     }
     return {
       name: node.attrib.name || "",
@@ -374,6 +391,7 @@
     var timestamps = [];
     var suiteSeconds = 0;
     var sawTime = false;
+    var suiteProperties = [];
     for (var i = 0; i < items.length; i++) {
       paths.push(items[i].path);
       var report = parseXml(items[i].text || "");
@@ -390,6 +408,7 @@
         sawTime = true;
         suiteSeconds += report.suiteSeconds;
       }
+      suiteProperties = suiteProperties.concat(report.suiteProperties || []);
     }
     if (!sawTime) {
       suiteSeconds = 0;
@@ -402,6 +421,7 @@
       timestamp: timestamps.length ? timestamps[0] : "",
       errors: errors,
       summary: summaryOf(tests, suiteSeconds),
+      suiteProperties: suiteProperties,
       tests: tests
     };
   }
@@ -638,7 +658,8 @@
     groupFiles: groupFiles,
     parseXml: parseXml,
     svgChart: svgChart,
-    collectTrend: collectTrend
+    collectTrend: collectTrend,
+    collectPropertyChanges: collectPropertyChanges
   };
 
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
@@ -778,6 +799,89 @@
     return points;
   }
 
+  function pushUnique(list, value) {
+    if (list.indexOf(value) < 0) list.push(value);
+  }
+
+  function propertyCell(entry, spec) {
+    var values = [];
+    if (spec.scope === "suite") {
+      var suiteProps = entry.run.suiteProperties || [];
+      for (var i = 0; i < suiteProps.length; i++) {
+        if (suiteProps[i].name === spec.name) pushUnique(values, suiteProps[i].value);
+      }
+      return values.join(" | ");
+    }
+    for (var t = 0; t < entry.tests.length; t++) {
+      var found = [];
+      var props = entry.tests[t].properties || [];
+      for (var p = 0; p < props.length; p++) {
+        if (props[p].name === spec.name) pushUnique(found, props[p].value);
+      }
+      if (!found.length) continue;
+      var text = found.join(" | ");
+      if (entry.tests.length > 1) text = (entry.tests[t].name || "test") + ": " + text;
+      pushUnique(values, text);
+    }
+    return values.join(" | ");
+  }
+
+  function collectPropertyChanges(runs, kind, value) {
+    var sel = { kind: kind, value: value };
+    var included = [];
+    var list = runs || [];
+    for (var i = 0; i < list.length; i++) {
+      var matched = [];
+      var tests = list[i].tests || [];
+      for (var j = 0; j < tests.length; j++) {
+        if (matches(tests[j], sel)) matched.push(tests[j]);
+      }
+      if (matched.length) included.push({ run: list[i], tests: matched });
+    }
+    var names = [];
+    var seen = {};
+    function addName(name, scope) {
+      if (!name) return;
+      var key = scope + "\u0000" + name;
+      if (seen[key]) return;
+      seen[key] = true;
+      names.push({ name: name, scope: scope });
+    }
+    for (var a = 0; a < included.length; a++) {
+      var suiteProps = included[a].run.suiteProperties || [];
+      for (var s = 0; s < suiteProps.length; s++) addName(suiteProps[s].name, "suite");
+      for (var t = 0; t < included[a].tests.length; t++) {
+        var props = included[a].tests[t].properties || [];
+        for (var p = 0; p < props.length; p++) addName(props[p].name, "testcase");
+      }
+    }
+    var rows = [];
+    for (var n = 0; n < names.length; n++) {
+      var cells = [];
+      var distinct = {};
+      var distinctCount = 0;
+      var missing = false;
+      for (var r = 0; r < included.length; r++) {
+        var cell = propertyCell(included[r], names[n]);
+        cells.push(cell);
+        if (!cell) missing = true;
+        else if (!distinct[cell]) {
+          distinct[cell] = true;
+          distinctCount += 1;
+        }
+      }
+      rows.push({
+        name: names[n].name,
+        scope: names[n].scope,
+        values: cells,
+        changed: distinctCount > 1 || (distinctCount === 1 && missing)
+      });
+    }
+    var labels = [];
+    for (var lab = 0; lab < included.length; lab++) labels.push(included[lab].run.label || "");
+    return { runs: labels, rows: rows };
+  }
+
   function numOrNull(value) { return typeof value === "number" ? value : null; }
 
   function pointFrom(test, label) {
@@ -845,6 +949,9 @@
     var summary = run.summary || {};
     var items = [["Passed", summary.passed], ["Failed", summary.failed], ["Errors", summary.errors], ["Skipped", summary.skipped], ["Total", summary.total], ["Duration", summary.duration]];
     for (var i = 0; i < items.length; i++) host.appendChild(statChip(items[i][0], String(items[i][1])));
+    if (run.suiteProperties && run.suiteProperties.length) {
+      host.appendChild(propertyTable(run.suiteProperties, "Suite properties"));
+    }
     if (run.errors && run.errors.length) {
       var note = document.createElement("p");
       note.className = "banner";
@@ -879,6 +986,7 @@
     if (test.file) bits.push(test.line ? test.file + ":" + test.line : test.file);
     meta.textContent = bits.join(" · ");
     article.appendChild(meta);
+    article.appendChild(propertyTable(test.properties || [], "JUnit properties"));
     if (test.measured !== null || test.target !== null || test.minimum !== null || test.maximum !== null) {
       var row = document.createElement("p");
       row.className = "measure";
@@ -901,21 +1009,91 @@
     addBlock(article, "Details", test.detail);
     addBlock(article, "Captured output", test.system_out);
     addBlock(article, "Captured stderr", test.system_err);
-    if (test.properties && test.properties.length) {
-      var list = document.createElement("ul");
-      for (var i = 0; i < test.properties.length; i++) {
-        var item = document.createElement("li");
-        item.textContent = test.properties[i].name + " = " + test.properties[i].value;
-        list.appendChild(item);
-      }
-      var propTitle = document.createElement("p");
-      var propStrong = document.createElement("b");
-      propStrong.textContent = "Properties";
-      propTitle.appendChild(propStrong);
-      article.appendChild(propTitle);
-      article.appendChild(list);
-    }
     return article;
+  }
+
+  function propertyTable(properties, caption) {
+    var wrap = document.createElement("div");
+    var title = document.createElement("p");
+    var strong = document.createElement("b");
+    strong.textContent = caption;
+    title.appendChild(strong);
+    wrap.appendChild(title);
+    if (!properties.length) {
+      var empty = document.createElement("p");
+      empty.className = "sub";
+      empty.textContent = "No JUnit properties.";
+      wrap.appendChild(empty);
+      return wrap;
+    }
+    var table = document.createElement("table");
+    table.className = "props";
+    var head = document.createElement("tr");
+    var nameHead = document.createElement("th");
+    nameHead.textContent = "Property";
+    var valueHead = document.createElement("th");
+    valueHead.textContent = "Value";
+    head.appendChild(nameHead);
+    head.appendChild(valueHead);
+    table.appendChild(head);
+    for (var i = 0; i < properties.length; i++) {
+      var row = document.createElement("tr");
+      var nameCell = document.createElement("td");
+      nameCell.textContent = properties[i].name;
+      var valueCell = document.createElement("td");
+      valueCell.textContent = properties[i].value;
+      row.appendChild(nameCell);
+      row.appendChild(valueCell);
+      table.appendChild(row);
+    }
+    wrap.appendChild(table);
+    return wrap;
+  }
+
+  function renderPropertyChanges(runs, kind, value) {
+    var host = byId("property-changes");
+    host.innerHTML = "";
+    if (!kind) {
+      host.textContent = "Choose a test type to compare property values.";
+      return;
+    }
+    var report = collectPropertyChanges(runs, kind, value);
+    if (!report.runs.length || !report.rows.length) {
+      host.textContent = "No JUnit properties for this test type.";
+      return;
+    }
+    var table = document.createElement("table");
+    table.className = "changes";
+    var head = document.createElement("tr");
+    var propertyHead = document.createElement("th");
+    propertyHead.textContent = "Property";
+    head.appendChild(propertyHead);
+    for (var i = 0; i < report.runs.length; i++) {
+      var runHead = document.createElement("th");
+      runHead.textContent = report.runs[i];
+      head.appendChild(runHead);
+    }
+    var changeHead = document.createElement("th");
+    changeHead.textContent = "Across runs";
+    head.appendChild(changeHead);
+    table.appendChild(head);
+    for (var r = 0; r < report.rows.length; r++) {
+      var row = document.createElement("tr");
+      if (report.rows[r].changed) row.className = "changed";
+      var nameCell = document.createElement("td");
+      nameCell.textContent = (report.rows[r].scope === "suite" ? "suite " : "") + report.rows[r].name;
+      row.appendChild(nameCell);
+      for (var c = 0; c < report.rows[r].values.length; c++) {
+        var cell = document.createElement("td");
+        cell.textContent = report.rows[r].values[c] || "—";
+        row.appendChild(cell);
+      }
+      var flag = document.createElement("td");
+      flag.textContent = report.rows[r].changed ? "Changes" : "Same";
+      row.appendChild(flag);
+      table.appendChild(row);
+    }
+    host.appendChild(table);
   }
 
   function applyFilter() {
@@ -951,6 +1129,7 @@
       byId("summary").textContent = "Choose an evidence folder. Each subfolder is one test run, with junit.xml, pytest.xml, or results.xml inside it.";
       byId("stats").textContent = "";
       byId("trend").textContent = "";
+      byId("property-changes").textContent = "";
       byId("run-charts").textContent = "";
       byId("tests").textContent = "";
       byId("trend-caption").textContent = "";
@@ -964,6 +1143,7 @@
     byId("trend-caption").textContent = "Measured " + typeLabel + " in every run that includes this test type, against target and limits.";
     renderStats(trendPoints);
     drawChart(byId("trend"), trendPoints, typeLabel);
+    renderPropertyChanges(runs, sel && sel.kind, sel && sel.value);
     var groups = {};
     var order = [];
     var runTests = run.tests || [];

@@ -177,6 +177,31 @@ pre {
   color: var(--bad);
   min-height: 1.2em;
 }
+#summary > div { flex: 1 1 100%; }
+table.props, table.changes {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 12px;
+  background: var(--card);
+  color: var(--text);
+}
+table.props th, table.props td, table.changes th, table.changes td {
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+  word-break: break-word;
+}
+table.props th, table.changes th {
+  color: var(--muted);
+  font-weight: 600;
+}
+table.changes tr.changed td {
+  background: rgba(255, 176, 32, 0.16);
+}
+body.light table.changes tr.changed td {
+  background: rgba(161, 92, 0, 0.12);
+}
 """
 
 FILTER_SCRIPT = """

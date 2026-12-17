@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.2
+
+JUnit properties are listed on each test, and property values are compared across runs.
+
+- Each testcase shows its property names and values above the captured output. Extra testcase attributes such as `requirement` are included. Suite properties such as `BUILD_ID` and `BRANCH` are shown for the selected run.
+- Next to the measured-value chart, a table lists every property on the selected test type and the value in each run that has that type. A row is marked when the value changes. The chart still includes every such run.
+- The shapes come from `output-and-properties.xml` (requirement, component, escaped `REQ-22 <tax>`, suite `BRANCH`) and from `samples/evidence`. There, the `measured` property is 3.30, then 3.36, and is absent on the last run because 3.48 is only in the failure message. `lower_limit` appears on only one run. The measured-value chart still plots 3.30, 3.36, and 3.48.
+
+### Verification
+
+- `python -m pytest`: 13 passed, including `output-and-properties.xml` and `samples/evidence`.
+
 ## 0.2.1
 
 A test type that appears in more than one run keeps its measured values on the across-runs chart.
