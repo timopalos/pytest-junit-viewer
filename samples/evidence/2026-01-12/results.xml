@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+  <testsuite name="pytest" errors="1" failures="1" skipped="0" tests="3" time="0.230" timestamp="2026-01-12T08:00:00" hostname="bench">
+    <testcase classname="bench.power" name="test_voltage" time="0.012">
+      <properties>
+        <property name="measurement" value="voltage"/>
+        <property name="target" value="3.30"/>
+        <property name="min" value="3.20"/>
+        <property name="max" value="3.40"/>
+      </properties>
+      <failure message="measured=3.48 exceeds max=3.40">voltage above the upper boundary</failure>
+    </testcase>
+    <testcase classname="bench.power" name="test_current" time="0.008">
+      <system-out>measurement=current measured=0.47 target=0.50 min=0.45 max=0.55</system-out>
+    </testcase>
+    <testcase classname="bench.fixture" name="test_setup" time="0.001">
+      <error message="failed on setup with &quot;RuntimeError: setup broke&quot;">fixture exploded</error>
+    </testcase>
+  </testsuite>
+</testsuites>

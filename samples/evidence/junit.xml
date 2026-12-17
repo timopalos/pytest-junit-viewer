@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+  <testsuite name="pytest" tests="1" time="9" timestamp="1999-01-01T00:00:00">
+    <testcase classname="ignored.root" name="test_should_not_appear" time="9"/>
+  </testsuite>
+</testsuites>
