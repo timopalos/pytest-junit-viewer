@@ -14,6 +14,11 @@ from pytest_junit_viewer.viewer_page import render_page
 
 
 def main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] == "helper":
+        from pytest_junit_viewer.helper import main as helper_main
+
+        return helper_main(args[1:])
     parser = argparse.ArgumentParser(
         prog="pytest-junit-viewer",
         description=(
@@ -30,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="store_true", help="Print the version and exit")
     parser.add_argument("paths", nargs="*", help=argparse.SUPPRESS)
     try:
-        namespace = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
+        namespace = parser.parse_args(args)
     except SystemExit as exc:
         code = exc.code
         return code if isinstance(code, int) else 2
@@ -52,6 +57,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     resolved = output.resolve()
     sys.stdout.write(str(resolved) + "\n")
+    from pytest_junit_viewer.view_store import view_path
+
+    sys.stdout.write(str(view_path()) + "\n")
     if namespace.open:
         open_in_browser(resolved.as_uri())
     return 0

@@ -1,5 +1,18 @@
 # Changes
 
+## 0.2.3
+
+The page shows the build number, lists classnames for the selected run, and remembers which properties are shown.
+
+- The build number at the top is the suite property `BUILD_ID`. The label stays visible when a run has no `BUILD_ID`.
+- The test type dropdown lists only testcase classnames that appear on the selected run.
+- The property table and the comparison chart always cover the selected classname, including every run that has it. Hide and Unhide change whether a property is shown. All properties start shown.
+- The view file stores `shown` or `hidden` for each property name. It does not store property values. On Windows it is `%USERPROFILE%\.pytest-junit-viewer\view.json`. `pytest-junit-viewer helper` reads and writes that file on `127.0.0.1:8766`. The evidence folder is still chosen in the page.
+
+### Verification
+
+- `python -m pytest`: 15 passed. A posted view keeps `requirement: hidden` and drops a property value such as `REQ-15`. The file is under the user profile, not the package directory.
+
 ## 0.2.2
 
 JUnit properties are listed on each test, and property values are compared across runs.

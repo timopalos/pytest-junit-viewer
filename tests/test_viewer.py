@@ -157,11 +157,12 @@ def test_page_is_dark_and_chooses_the_folder_itself():
     assert 'id="type"' in html
     assert 'id="run"' in html
     assert "Choose evidence folder" in html
-    assert "XMLHttpRequest" not in html
     assert "fetch(" not in html
     assert "/api/" not in html
+    assert "XMLHttpRequest" in html
     assert "https://" not in html
-    assert "http://" not in html
+    assert "http://127.0.0.1:8766/view" in html
+    assert "BUILD_ID" in html
     assert 'rel="stylesheet"' not in html
     assert "<script src=" not in html
 
@@ -171,7 +172,7 @@ def test_cli_writes_the_page_without_a_folder(tmp_path: Path, capsys, monkeypatc
     assert main([]) == 0
     captured = capsys.readouterr()
     output = tmp_path / "pytest-junit-viewer.html"
-    assert captured.out.strip() == str(output.resolve())
+    assert captured.out.splitlines()[0] == str(output.resolve())
     text = output.read_text(encoding="utf-8")
     assert "webkitdirectory" in text
     assert "#141820" in text
@@ -295,6 +296,78 @@ def test_properties_are_listed_and_compared_across_runs():
     assert requirement["runs"] == ["run-a", "run-b"]
 
 
+def test_view_file_stores_shown_or_hidden_not_property_values(tmp_path: Path):
+    from threading import Thread
+    from urllib.request import Request, urlopen
+
+    from pytest_junit_viewer.helper import start_helper
+    from pytest_junit_viewer.view_store import load_view, save_view, view_path
+
+    home = tmp_path / "profile"
+    target = view_path(home)
+    package = Path(__file__).resolve().parents[1] / "src"
+    assert target == home / ".pytest-junit-viewer" / "view.json"
+    assert package not in target.parents
+    saved = save_view(
+        {
+            "properties": {"requirement": "hidden", "component": "shown", "skip-me": "maybe"},
+            "values": {"requirement": "REQ-15"},
+        },
+        target,
+    )
+    assert saved == {"properties": {"requirement": "hidden", "component": "shown"}}
+    text = target.read_text(encoding="utf-8")
+    assert "REQ-15" not in text
+    assert "maybe" not in text
+    assert load_view(target) == saved
+    assert load_view(tmp_path / "missing.json") == {"properties": {}}
+
+    httpd = start_helper("127.0.0.1", 0, target)
+    thread = Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    host, port = httpd.server_address[:2]
+    try:
+        body = json.dumps(
+            {"properties": {"BUILD_ID": "hidden", "requirement": "shown"}, "requirement": "REQ-22 <tax>"}
+        ).encode("utf-8")
+        request = Request(
+            f"http://{host}:{port}/view",
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request) as response:
+            posted = json.load(response)
+        assert posted == {"properties": {"BUILD_ID": "hidden", "requirement": "shown"}}
+        assert "REQ-22" not in target.read_text(encoding="utf-8")
+        with urlopen(f"http://{host}:{port}/view") as response:
+            assert json.load(response) == posted
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=5)
+
+
+def test_classname_list_follows_the_selected_run_and_build_id():
+    model = _run_page_script("buildModel", {"files": _evidence_files()})
+    early = _run_page_script("classnamesOnRun", {"run": model["runs"][0]})
+    latest = _run_page_script("classnamesOnRun", {"run": model["runs"][2]})
+    assert early == ["bench.power"]
+    assert latest == ["bench.power", "bench.fixture"]
+    numbered = {
+        "label": "run",
+        "suiteProperties": [{"name": "BUILD_ID", "value": "88421"}, {"name": "BRANCH", "value": "main"}],
+        "tests": [],
+    }
+    assert _run_page_script("buildNumber", {"run": numbered}) == "88421"
+    assert _run_page_script("buildNumber", {"run": model["runs"][0]}) == ""
+    cleaned = _run_page_script(
+        "normalizeView",
+        {"view": {"properties": {"requirement": "hidden", "measured": "shown"}, "values": {"requirement": "3.48"}}},
+    )
+    assert cleaned == {"properties": {"requirement": "hidden", "measured": "shown"}}
+
+
 def _evidence_files():
     files = []
     for path in sorted(EVIDENCE.rglob("*")):
@@ -362,8 +435,11 @@ else if (process.argv[2] === "parseXml") result = context.JUnitViewer.parseXml(p
 else if (process.argv[2] === "svgChart") result = context.JUnitViewer.svgChart(payload.points, payload.title);
 else if (process.argv[2] === "collectTrend") result = context.JUnitViewer.collectTrend(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "collectPropertyChanges") result = context.JUnitViewer.collectPropertyChanges(payload.runs, payload.kind, payload.value);
+else if (process.argv[2] === "classnamesOnRun") result = context.JUnitViewer.classnamesOnRun(payload.run);
+else if (process.argv[2] === "buildNumber") result = context.JUnitViewer.buildNumber(payload.run);
+else if (process.argv[2] === "normalizeView") result = context.JUnitViewer.normalizeView(payload.view);
 else throw new Error("unknown operation");
-process.stdout.write(typeof result === "string" ? result : JSON.stringify(result));
+process.stdout.write(process.argv[2] === "svgChart" ? result : JSON.stringify(result));
 """
     completed = subprocess.run(
         ["node", "-e", script, str(VIEWER_JS), operation],

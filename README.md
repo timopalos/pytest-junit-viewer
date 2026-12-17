@@ -1,6 +1,6 @@
 # pytest-junit-viewer
 
-Open one dark HTML page, choose an evidence folder in that page, and compare pytest measurements across test runs. The CSS and the script are in the file. It does not load anything from a CDN and it does not need a server. The default theme is dark. A light theme is available from a button on the page and is not the default.
+Open one dark HTML page, choose an evidence folder in that page, and compare pytest measurements across test runs. The CSS and the script are in the file. It does not load anything from a CDN. The evidence folder is still chosen in the page. A small helper stores whether each property is shown or hidden. The default theme is dark. A light theme is available from a button on the page and is not the default.
 
 Python 3.10 or newer. The installed tool uses only the Python standard library.
 
@@ -43,7 +43,21 @@ pytest-junit-viewer --open
 
 The page has **Choose evidence folder**. That control is a directory picker (`webkitdirectory`), which Microsoft Edge on Windows 10 supports from `file://`. The page reads the files the browser gives it. Nothing is uploaded.
 
-Pick a run and a test type. A test type is a measurement name, a test name, or a classname. The trend includes every run that has that type, not only the selected run and earlier ones. It plots the measured value, the target, and the min/max limits, and it lists the count, mean, sample standard deviation, minimum, maximum, and how many points sit outside the limits. A separate chart shows every measurement in the selected run. Points outside the limits are marked on the chart. The selected run also lists passed, failed, errors, skipped, total, and duration, with a status filter and each test's message and captured output.
+The top of the page always shows the build number. That value is the suite property `BUILD_ID`. When the selected run has no `BUILD_ID`, the page says the build number is not in that run.
+
+Pick a run. The classname list contains only testcase classnames on that run. The chart and the full property table then cover every run that has the selected classname. Each property row has Hide, and hidden properties can be shown again with Unhide. By default every property name and value is shown.
+
+The shown or hidden setting is saved in a file under your user profile, not in the package directory and not in browser storage. The file records the setting for each property. It does not store property values. On Windows the path is `%USERPROFILE%\.pytest-junit-viewer\view.json`. On other systems it is the same path under the home directory.
+
+Start the helper before hiding or unhiding, and leave it running:
+
+```
+pytest-junit-viewer helper
+```
+
+It listens on `http://127.0.0.1:8766/view`. The page reads and writes the view file through that address. Reinstalling the package does not delete the file.
+
+The selected run also lists passed, failed, errors, skipped, total, and duration, with a status filter, each test's message, its property names and values, and captured output. Points outside the limits are marked on the chart.
 
 `samples/evidence` is a three-run example:
 

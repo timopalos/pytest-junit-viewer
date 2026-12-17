@@ -27,6 +27,8 @@ def render_page() -> str:
 <header class="top">
 <div>
 <h1>pytest junit viewer</h1>
+<p id="build-number">Build number: not in this run</p>
+<p class="sub">The build number is the suite property BUILD_ID.</p>
 <p id="folder-label" class="sub">No evidence folder chosen yet.</p>
 </div>
 <button id="theme" type="button">Light theme</button>
@@ -35,9 +37,10 @@ def render_page() -> str:
 <label class="button" for="folder">Choose evidence folder</label>
 <input id="folder" type="file" webkitdirectory directory multiple>
 <label>Run <select id="run"></select></label>
-<label>Test type <select id="type"></select></label>
+<label>Classname <select id="type"></select></label>
 </div>
-<p class="sub">Open this file in Microsoft Edge, including from a file:// address. Choose the evidence folder here. Each subfolder is one test run. Then choose a test type. A measurement name, a test name, or a classname is compared across every run that includes it. The page is dark by default and does not contact a server.</p>
+<p class="sub">Open this file in Microsoft Edge, including from a file:// address. Choose the evidence folder here. Each subfolder is one test run. The classname list is the testcase classnames on the selected run. The chart and the property table include every run that has that classname. Hide and Unhide change whether a property is shown. Those settings are saved by pytest-junit-viewer helper in the user profile, not in this file. The page is dark by default.</p>
+<p id="view-note" class="banner"></p>
 <p id="error" class="banner"></p>
 <section id="summary" class="summary" aria-label="Summary"></section>
 <h2>Across runs</h2>

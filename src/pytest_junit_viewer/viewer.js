@@ -653,19 +653,58 @@
     return Number(value).toFixed(2);
   }
 
+  function buildNumber(run) {
+    var props = (run && run.suiteProperties) || [];
+    for (var i = 0; i < props.length; i++) {
+      if (sameToken(props[i].name, "BUILD_ID")) return props[i].value || "";
+    }
+    return "";
+  }
+
+  function classnamesOnRun(run) {
+    var seen = {};
+    var names = [];
+    var tests = (run && run.tests) || [];
+    for (var i = 0; i < tests.length; i++) {
+      var name = tests[i].classname || "";
+      if (!name) continue;
+      var key = name.replace(/^\s+|\s+$/g, "").toLowerCase();
+      if (seen[key]) continue;
+      seen[key] = true;
+      names.push(name);
+    }
+    return names;
+  }
+
+  function normalizeView(payload) {
+    var properties = {};
+    var source = payload && payload.properties;
+    if (!source || typeof source !== "object") return { properties: properties };
+    for (var key in source) {
+      if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
+      if (source[key] === "shown" || source[key] === "hidden") properties[key] = source[key];
+    }
+    return { properties: properties };
+  }
+
   root.JUnitViewer = {
     buildModel: buildModel,
     groupFiles: groupFiles,
     parseXml: parseXml,
     svgChart: svgChart,
     collectTrend: collectTrend,
-    collectPropertyChanges: collectPropertyChanges
+    collectPropertyChanges: collectPropertyChanges,
+    buildNumber: buildNumber,
+    classnamesOnRun: classnamesOnRun,
+    normalizeView: normalizeView
   };
 
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
   var state = { status: "all" };
+  var view = { properties: {} };
+  var VIEW_URL = "http://127.0.0.1:8766/view";
 
   function byId(id) { return document.getElementById(id); }
   function on(node, eventName, fn) { if (node) node.addEventListener(eventName, fn); }
@@ -736,6 +775,57 @@
     options.push({ kind: kind, value: value, key: key, label: label });
   }
 
+  function isHidden(name) {
+    return view.properties[name] === "hidden";
+  }
+
+  function setVisibility(name, visibility) {
+    view.properties[name] = visibility;
+    saveView();
+    render();
+  }
+
+  function saveView() {
+    var payload = normalizeView(view);
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", VIEW_URL);
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.onload = function () {
+      var note = byId("view-note");
+      if (!note) return;
+      note.textContent = xhr.status >= 200 && xhr.status < 300 ? "" : "The view file was not saved. Run pytest-junit-viewer helper.";
+    };
+    xhr.onerror = function () {
+      var note = byId("view-note");
+      if (note) note.textContent = "The view file was not saved. Run pytest-junit-viewer helper.";
+    };
+    xhr.send(JSON.stringify(payload));
+  }
+
+  function loadView(done) {
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", VIEW_URL);
+    xhr.onload = function () {
+      if (xhr.status === 200) {
+        try {
+          view = normalizeView(JSON.parse(xhr.responseText));
+        } catch (err) {
+          view = { properties: {} };
+        }
+      }
+      done();
+    };
+    xhr.onerror = function () { done(); };
+    xhr.send();
+  }
+
+  function showBuild(run) {
+    var el = byId("build-number");
+    if (!el) return;
+    var value = buildNumber(run);
+    el.textContent = value ? "Build " + value : "Build number: not in this run";
+  }
+
   function fillTypes() {
     var select = byId("type");
     var previous = select.value;
@@ -743,14 +833,10 @@
     var seen = {};
     var options = [];
     var runs = data.runs || [];
-    for (var i = 0; i < runs.length; i++) {
-      var tests = runs[i].tests || [];
-      for (var j = 0; j < tests.length; j++) {
-        var test = tests[j];
-        if (test.measurement_name) addOption(seen, options, "measurement", test.measurement_name, "Measurement: " + test.measurement_name);
-        if (test.name) addOption(seen, options, "test", test.name, "Test: " + test.name);
-        if (test.classname) addOption(seen, options, "classname", test.classname, "Class: " + test.classname);
-      }
+    var index = runIndex();
+    var tests = index >= 0 && runs[index] ? runs[index].tests || [] : [];
+    for (var j = 0; j < tests.length; j++) {
+      if (tests[j].classname) addOption(seen, options, "classname", tests[j].classname, tests[j].classname);
     }
     for (var k = 0; k < options.length; k++) {
       var opt = document.createElement("option");
@@ -1019,35 +1105,50 @@
     strong.textContent = caption;
     title.appendChild(strong);
     wrap.appendChild(title);
-    if (!properties.length) {
+    var visible = [];
+    for (var i = 0; i < properties.length; i++) {
+      if (!isHidden(properties[i].name)) visible.push(properties[i]);
+    }
+    if (!visible.length) {
       var empty = document.createElement("p");
       empty.className = "sub";
-      empty.textContent = "No JUnit properties.";
+      empty.textContent = properties.length ? "Properties are hidden. Unhide them below the comparison." : "No JUnit properties.";
       wrap.appendChild(empty);
       return wrap;
     }
     var table = document.createElement("table");
     table.className = "props";
     var head = document.createElement("tr");
-    var nameHead = document.createElement("th");
-    nameHead.textContent = "Property";
-    var valueHead = document.createElement("th");
-    valueHead.textContent = "Value";
-    head.appendChild(nameHead);
-    head.appendChild(valueHead);
+    appendCell(head, "th", "Property");
+    appendCell(head, "th", "Value");
+    appendCell(head, "th", "");
     table.appendChild(head);
-    for (var i = 0; i < properties.length; i++) {
+    for (var rowIndex = 0; rowIndex < visible.length; rowIndex++) {
       var row = document.createElement("tr");
-      var nameCell = document.createElement("td");
-      nameCell.textContent = properties[i].name;
-      var valueCell = document.createElement("td");
-      valueCell.textContent = properties[i].value;
-      row.appendChild(nameCell);
-      row.appendChild(valueCell);
+      appendCell(row, "td", visible[rowIndex].name);
+      appendCell(row, "td", visible[rowIndex].value);
+      row.appendChild(visibilityButton(visible[rowIndex].name, "hidden", "Hide"));
       table.appendChild(row);
     }
     wrap.appendChild(table);
     return wrap;
+  }
+
+  function appendCell(row, tag, text) {
+    var cell = document.createElement(tag);
+    cell.textContent = text;
+    row.appendChild(cell);
+    return cell;
+  }
+
+  function visibilityButton(name, visibility, label) {
+    var cell = document.createElement("td");
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", function () { setVisibility(name, visibility); });
+    cell.appendChild(button);
+    return cell;
   }
 
   function renderPropertyChanges(runs, kind, value) {
@@ -1076,24 +1177,57 @@
     var changeHead = document.createElement("th");
     changeHead.textContent = "Across runs";
     head.appendChild(changeHead);
+    appendCell(head, "th", "");
     table.appendChild(head);
+    var hidden = [];
     for (var r = 0; r < report.rows.length; r++) {
+      if (isHidden(report.rows[r].name)) {
+        if (hidden.indexOf(report.rows[r].name) < 0) hidden.push(report.rows[r].name);
+        continue;
+      }
       var row = document.createElement("tr");
       if (report.rows[r].changed) row.className = "changed";
-      var nameCell = document.createElement("td");
-      nameCell.textContent = (report.rows[r].scope === "suite" ? "suite " : "") + report.rows[r].name;
-      row.appendChild(nameCell);
+      appendCell(row, "td", (report.rows[r].scope === "suite" ? "suite " : "") + report.rows[r].name);
       for (var c = 0; c < report.rows[r].values.length; c++) {
-        var cell = document.createElement("td");
-        cell.textContent = report.rows[r].values[c] || "—";
-        row.appendChild(cell);
+        appendCell(row, "td", report.rows[r].values[c] || "—");
       }
-      var flag = document.createElement("td");
-      flag.textContent = report.rows[r].changed ? "Changes" : "Same";
-      row.appendChild(flag);
+      appendCell(row, "td", report.rows[r].changed ? "Changes" : "Same");
+      row.appendChild(visibilityButton(report.rows[r].name, "hidden", "Hide"));
       table.appendChild(row);
     }
     host.appendChild(table);
+    host.appendChild(hiddenProperties(hidden));
+  }
+
+  function hiddenProperties(names) {
+    var wrap = document.createElement("div");
+    var title = document.createElement("p");
+    var strong = document.createElement("b");
+    strong.textContent = "Hidden properties";
+    title.appendChild(strong);
+    wrap.appendChild(title);
+    if (!names.length) {
+      var empty = document.createElement("p");
+      empty.className = "sub";
+      empty.textContent = "None. Every property name and value is shown.";
+      wrap.appendChild(empty);
+      return wrap;
+    }
+    var list = document.createElement("ul");
+    for (var i = 0; i < names.length; i++) {
+      var item = document.createElement("li");
+      item.textContent = names[i] + " ";
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Unhide";
+      (function (name) {
+        button.addEventListener("click", function () { setVisibility(name, "shown"); });
+      })(names[i]);
+      item.appendChild(button);
+      list.appendChild(item);
+    }
+    wrap.appendChild(list);
+    return wrap;
   }
 
   function applyFilter() {
@@ -1125,6 +1259,7 @@
     var runs = data.runs || [];
     var index = runIndex();
     byId("folder-label").textContent = data.folderLabel || "No evidence folder chosen yet.";
+    showBuild(index >= 0 ? runs[index] : null);
     if (index < 0 || !runs.length) {
       byId("summary").textContent = "Choose an evidence folder. Each subfolder is one test run, with junit.xml, pytest.xml, or results.xml inside it.";
       byId("stats").textContent = "";
@@ -1139,8 +1274,8 @@
     renderSummary(run);
     var sel = typeSelection();
     var trendPoints = collectTrend(runs, sel && sel.kind, sel && sel.value);
-    var typeLabel = sel ? sel.value : "measurement";
-    byId("trend-caption").textContent = "Measured " + typeLabel + " in every run that includes this test type, against target and limits.";
+    var typeLabel = sel ? sel.value : "classname";
+    byId("trend-caption").textContent = "Measured " + typeLabel + " in every run that includes this classname, against target and limits.";
     renderStats(trendPoints);
     drawChart(byId("trend"), trendPoints, typeLabel);
     renderPropertyChanges(runs, sel && sel.kind, sel && sel.value);
@@ -1185,7 +1320,10 @@
     render();
   }
 
-  on(byId("run"), "change", render);
+  on(byId("run"), "change", function () {
+    fillTypes();
+    render();
+  });
   on(byId("type"), "change", render);
   on(byId("folder"), "change", function () {
     var input = byId("folder");
@@ -1220,5 +1358,5 @@
     reader.readAsText(job.file);
   }
 
-  render();
+  loadView(function () { render(); });
 })(typeof globalThis !== "undefined" ? globalThis : this);
