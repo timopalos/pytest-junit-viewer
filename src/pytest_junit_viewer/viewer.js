@@ -637,7 +637,8 @@
     buildModel: buildModel,
     groupFiles: groupFiles,
     parseXml: parseXml,
-    svgChart: svgChart
+    svgChart: svgChart,
+    collectTrend: collectTrend
   };
 
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
@@ -679,8 +680,15 @@
   }
 
   function typeSelection() {
-    var value = byId("type").value;
-    var splitAt = value.indexOf("\n");
+    var select = byId("type");
+    if (!select || select.selectedIndex < 0) return null;
+    var opt = select.options[select.selectedIndex];
+    if (!opt) return null;
+    var kind = opt.getAttribute("data-kind");
+    var name = opt.getAttribute("data-name");
+    if (kind && name) return { kind: kind, value: name };
+    var value = opt.value || "";
+    var splitAt = value.indexOf("\u001f");
     if (splitAt < 0) return null;
     return { kind: value.slice(0, splitAt), value: value.slice(splitAt + 1) };
   }
@@ -701,10 +709,10 @@
   }
 
   function addOption(seen, options, kind, value, label) {
-    var key = kind + "\n" + value;
+    var key = kind + "\u001f" + value;
     if (seen[key]) return;
     seen[key] = true;
-    options.push({ value: key, label: label });
+    options.push({ kind: kind, value: value, key: key, label: label });
   }
 
   function fillTypes() {
@@ -719,26 +727,55 @@
       for (var j = 0; j < tests.length; j++) {
         var test = tests[j];
         if (test.measurement_name) addOption(seen, options, "measurement", test.measurement_name, "Measurement: " + test.measurement_name);
+        if (test.name) addOption(seen, options, "test", test.name, "Test: " + test.name);
         if (test.classname) addOption(seen, options, "classname", test.classname, "Class: " + test.classname);
       }
     }
     for (var k = 0; k < options.length; k++) {
       var opt = document.createElement("option");
-      opt.value = options[k].value;
+      opt.value = options[k].key;
+      opt.setAttribute("data-kind", options[k].kind);
+      opt.setAttribute("data-name", options[k].value);
       opt.textContent = options[k].label;
       select.appendChild(opt);
     }
     var kept = false;
-    for (var n = 0; n < options.length; n++) if (options[n].value === previous) kept = true;
+    for (var n = 0; n < options.length; n++) if (options[n].key === previous) kept = true;
     if (kept) select.value = previous;
     else if (options.length) select.selectedIndex = 0;
   }
 
+  function sameToken(left, right) {
+    return String(left || "").replace(/^\s+|\s+$/g, "").toLowerCase() === String(right || "").replace(/^\s+|\s+$/g, "").toLowerCase();
+  }
+
   function matches(test, sel) {
-    if (!sel) return false;
-    if (sel.kind === "classname") return test.classname === sel.value;
-    if (sel.kind === "measurement") return test.measurement_name === sel.value;
+    if (!sel || !sel.kind) return false;
+    if (sel.kind === "classname") return sameToken(test.classname, sel.value);
+    if (sel.kind === "measurement") return sameToken(test.measurement_name, sel.value);
+    if (sel.kind === "test") return sameToken(test.name, sel.value);
     return false;
+  }
+
+  function collectTrend(runs, kind, value) {
+    var sel = { kind: kind, value: value };
+    var points = [];
+    var list = runs || [];
+    for (var i = 0; i < list.length; i++) {
+      var tests = list[i].tests || [];
+      var matched = [];
+      for (var j = 0; j < tests.length; j++) {
+        if (matches(tests[j], sel) && typeof tests[j].measured === "number") matched.push(tests[j]);
+      }
+      for (var k = 0; k < matched.length; k++) {
+        var label = list[i].label || "";
+        if (matched.length > 1) label = label + " " + (matched[k].name || "");
+        var point = pointFrom(matched[k], label);
+        point.run = list[i].label || "";
+        points.push(point);
+      }
+    }
+    return points;
   }
 
   function numOrNull(value) { return typeof value === "number" ? value : null; }
@@ -776,7 +813,7 @@
       if (isOutside(points[i])) outCount += 1;
     }
     if (!values.length) {
-      box.textContent = "No measured values for this test type in the selected run or earlier runs.";
+      box.textContent = "No measured values for this test type in any run.";
       return;
     }
     var sum = 0;
@@ -922,21 +959,9 @@
     var run = runs[index];
     renderSummary(run);
     var sel = typeSelection();
-    var trendPoints = [];
-    for (var i = 0; i <= index; i++) {
-      var tests = runs[i].tests || [];
-      var matched = [];
-      for (var j = 0; j < tests.length; j++) {
-        if (matches(tests[j], sel) && typeof tests[j].measured === "number") matched.push(tests[j]);
-      }
-      for (var k = 0; k < matched.length; k++) {
-        var label = runs[i].label;
-        if (matched.length > 1) label = label + " " + matched[k].name;
-        trendPoints.push(pointFrom(matched[k], label));
-      }
-    }
+    var trendPoints = collectTrend(runs, sel && sel.kind, sel && sel.value);
     var typeLabel = sel ? sel.value : "measurement";
-    byId("trend-caption").textContent = "Measured " + typeLabel + " on the selected run and earlier runs, against target and limits.";
+    byId("trend-caption").textContent = "Measured " + typeLabel + " in every run that includes this test type, against target and limits.";
     renderStats(trendPoints);
     drawChart(byId("trend"), trendPoints, typeLabel);
     var groups = {};

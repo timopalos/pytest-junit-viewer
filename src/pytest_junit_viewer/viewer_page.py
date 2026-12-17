@@ -37,7 +37,7 @@ def render_page() -> str:
 <label>Run <select id="run"></select></label>
 <label>Test type <select id="type"></select></label>
 </div>
-<p class="sub">Open this file in Microsoft Edge, including from a file:// address. Choose the evidence folder here. Each subfolder is one test run. Then choose a test type, a measurement name or a classname, and the charts compare that measurement on the selected run and earlier runs. The page is dark by default and does not contact a server.</p>
+<p class="sub">Open this file in Microsoft Edge, including from a file:// address. Choose the evidence folder here. Each subfolder is one test run. Then choose a test type. A measurement name, a test name, or a classname is compared across every run that includes it. The page is dark by default and does not contact a server.</p>
 <p id="error" class="banner"></p>
 <section id="summary" class="summary" aria-label="Summary"></section>
 <h2>Across runs</h2>

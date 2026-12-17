@@ -43,7 +43,7 @@ pytest-junit-viewer --open
 
 The page has **Choose evidence folder**. That control is a directory picker (`webkitdirectory`), which Microsoft Edge on Windows 10 supports from `file://`. The page reads the files the browser gives it. Nothing is uploaded.
 
-Pick a run and a test type. A test type is either a measurement name or a classname. The trend uses the selected run and every earlier run, ordered by the testsuite timestamp. It plots the measured value, the target, and the min/max limits, and it lists the count, mean, sample standard deviation, minimum, maximum, and how many points sit outside the limits. A separate chart shows every measurement in the selected run. Points outside the limits are marked on the chart. The selected run also lists passed, failed, errors, skipped, total, and duration, with a status filter and each test's message and captured output.
+Pick a run and a test type. A test type is a measurement name, a test name, or a classname. The trend includes every run that has that type, not only the selected run and earlier ones. It plots the measured value, the target, and the min/max limits, and it lists the count, mean, sample standard deviation, minimum, maximum, and how many points sit outside the limits. A separate chart shows every measurement in the selected run. Points outside the limits are marked on the chart. The selected run also lists passed, failed, errors, skipped, total, and duration, with a status filter and each test's message and captured output.
 
 `samples/evidence` is a three-run example:
 

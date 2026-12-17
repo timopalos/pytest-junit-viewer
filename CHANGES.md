@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.1
+
+A test type that appears in more than one run keeps its measured values on the across-runs chart.
+
+- The old filter kept only the selected run and earlier runs. A type that lived in later runs, or that the page matched too narrowly, produced "No measured values for this test type in the selected run or earlier runs."
+- The chart now includes every run that has the selected measurement, test name, or classname, with the measured value, target, and limits. Matching ignores case and surrounding spaces.
+- The type control stores the kind and the name on the option itself, so the choice does not depend on a newline inside the option value.
+
+### Verification
+
+- `python -m pytest`: 12 passed. The new regression loads `samples/evidence` and expects voltage 3.30, 3.36, and 3.48 with target 3.30 and limits 3.20 to 3.40. A second case has voltage only in later run folders and still returns those points.
+
 ## 0.2.0
 
 The evidence folder is chosen in the HTML page.

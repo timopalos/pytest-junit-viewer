@@ -187,14 +187,72 @@ def test_cli_refuses_to_take_the_evidence_folder(capsys):
     assert "serve" not in error
 
 
-def test_page_script_loads_an_evidence_folder_without_a_server():
+def test_test_type_in_several_runs_keeps_measured_target_and_limits():
+    evidence = _evidence_files()
+    model = _run_page_script("buildModel", {"files": evidence})
+    voltage = _run_page_script(
+        "collectTrend",
+        {"runs": model["runs"], "kind": "measurement", "value": "voltage"},
+    )
+    assert [point["run"] for point in voltage] == ["2026-01-10", "2026-01-11", "2026-01-12"]
+    assert [point["measured"] for point in voltage] == [3.3, 3.36, 3.48]
+    assert [point["target"] for point in voltage] == [3.3, 3.3, 3.3]
+    assert [point["minimum"] for point in voltage] == [3.2, 3.2, 3.2]
+    assert [point["maximum"] for point in voltage] == [3.4, 3.4, 3.4]
+    by_name = _run_page_script(
+        "collectTrend",
+        {"runs": model["runs"], "kind": "test", "value": "test_voltage"},
+    )
+    assert [point["measured"] for point in by_name] == [3.3, 3.36, 3.48]
+
+    later_only = _run_page_script(
+        "buildModel",
+        {
+            "files": [
+                {
+                    "path": "evidence/run-a/junit.xml",
+                    "text": "<testsuite time='0.1' timestamp='2026-02-01T00:00:00'><testcase classname='bench.power' name='test_other' time='0.1'><properties><property name='measurement' value='other'/><property name='measured' value='1'/></properties></testcase></testsuite>",
+                },
+                {
+                    "path": "evidence/run-b/junit.xml",
+                    "text": "<testsuite time='0.1' timestamp='2026-02-02T00:00:00'><testcase classname='bench.power' name='test_voltage' time='0.1'><properties><property name='measurement' value='voltage'/><property name='measured' value='3.10'/><property name='target' value='3.30'/><property name='min' value='3.20'/><property name='max' value='3.40'/></properties></testcase></testsuite>",
+                },
+                {
+                    "path": "evidence/run-c/results.xml",
+                    "text": "<testsuite time='0.1' timestamp='2026-02-03T00:00:00'><testcase classname='bench.power' name='test_voltage' time='0.1'><properties><property name='measurement' value='voltage'/><property name='measured' value='3.50'/><property name='target' value='3.30'/><property name='min' value='3.20'/><property name='max' value='3.40'/></properties></testcase></testsuite>",
+                },
+            ]
+        },
+    )
+    # The selected run in the page can be the earliest one. Voltage still has
+    # to come back from the later run folders, not an empty series.
+    points = _run_page_script(
+        "collectTrend",
+        {"runs": later_only["runs"], "kind": "measurement", "value": "Voltage"},
+    )
+    assert [point["run"] for point in points] == ["run-b", "run-c"]
+    assert [point["measured"] for point in points] == [3.1, 3.5]
+    assert points[0]["target"] == 3.3
+    assert points[0]["minimum"] == 3.2
+    assert points[1]["maximum"] == 3.4
+
+
+def _evidence_files():
     files = []
     for path in sorted(EVIDENCE.rglob("*")):
         if not path.is_file():
             continue
-        relative = "evidence/" + path.relative_to(EVIDENCE).as_posix()
-        files.append({"path": relative, "text": path.read_text(encoding="utf-8")})
-    model = _run_page_script("buildModel", {"files": files})
+        files.append(
+            {
+                "path": "evidence/" + path.relative_to(EVIDENCE).as_posix(),
+                "text": path.read_text(encoding="utf-8"),
+            }
+        )
+    return files
+
+
+def test_page_script_loads_an_evidence_folder_without_a_server():
+    model = _run_page_script("buildModel", {"files": _evidence_files()})
     assert [run["label"] for run in model["runs"]] == [
         "2026-01-10",
         "2026-01-11",
@@ -244,6 +302,7 @@ let result;
 if (process.argv[2] === "buildModel") result = context.JUnitViewer.buildModel(payload.files);
 else if (process.argv[2] === "parseXml") result = context.JUnitViewer.parseXml(payload.text);
 else if (process.argv[2] === "svgChart") result = context.JUnitViewer.svgChart(payload.points, payload.title);
+else if (process.argv[2] === "collectTrend") result = context.JUnitViewer.collectTrend(payload.runs, payload.kind, payload.value);
 else throw new Error("unknown operation");
 process.stdout.write(typeof result === "string" ? result : JSON.stringify(result));
 """
