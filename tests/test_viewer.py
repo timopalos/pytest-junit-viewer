@@ -162,7 +162,7 @@ def test_page_is_dark_and_chooses_the_folder_itself():
     assert "XMLHttpRequest" in html
     assert "https://" not in html
     assert "http://127.0.0.1:8766/view" in html
-    assert "BUILD_ID" in html
+    assert "suite property BUILD_ID" not in html
     assert 'rel="stylesheet"' not in html
     assert "<script src=" not in html
 
@@ -296,6 +296,22 @@ def test_properties_are_listed_and_compared_across_runs():
     assert requirement["runs"] == ["run-a", "run-b"]
 
 
+def test_page_build_is_the_installed_package_not_a_junit_property():
+    from pytest_junit_viewer import __version__
+    from pytest_junit_viewer.build_info import installed_build
+
+    info = installed_build()
+    assert info["version"] == __version__
+    assert str(info["label"]).startswith(__version__)
+    assert "88421" not in str(info["label"])
+    html = render_page()
+    assert f"Build {info['label']}" in html
+    assert "suite property BUILD_ID" not in html
+    script = VIEWER_JS.read_text(encoding="utf-8")
+    assert "function buildNumber" not in script
+    assert "BUILD_ID" not in script
+
+
 def test_view_file_stores_shown_or_hidden_not_property_values(tmp_path: Path):
     from threading import Thread
     from urllib.request import Request, urlopen
@@ -342,25 +358,25 @@ def test_view_file_stores_shown_or_hidden_not_property_values(tmp_path: Path):
         assert "REQ-22" not in target.read_text(encoding="utf-8")
         with urlopen(f"http://{host}:{port}/view") as response:
             assert json.load(response) == posted
+        with urlopen(f"http://{host}:{port}/build") as response:
+            built = json.load(response)
+        from pytest_junit_viewer import __version__
+
+        assert built["version"] == __version__
+        assert built["label"].startswith(__version__)
+        assert "88421" not in built["label"]
     finally:
         httpd.shutdown()
         httpd.server_close()
         thread.join(timeout=5)
 
 
-def test_classname_list_follows_the_selected_run_and_build_id():
+def test_classname_list_follows_the_selected_run():
     model = _run_page_script("buildModel", {"files": _evidence_files()})
     early = _run_page_script("classnamesOnRun", {"run": model["runs"][0]})
     latest = _run_page_script("classnamesOnRun", {"run": model["runs"][2]})
     assert early == ["bench.power"]
     assert latest == ["bench.power", "bench.fixture"]
-    numbered = {
-        "label": "run",
-        "suiteProperties": [{"name": "BUILD_ID", "value": "88421"}, {"name": "BRANCH", "value": "main"}],
-        "tests": [],
-    }
-    assert _run_page_script("buildNumber", {"run": numbered}) == "88421"
-    assert _run_page_script("buildNumber", {"run": model["runs"][0]}) == ""
     cleaned = _run_page_script(
         "normalizeView",
         {"view": {"properties": {"requirement": "hidden", "measured": "shown"}, "values": {"requirement": "3.48"}}},
@@ -436,7 +452,6 @@ else if (process.argv[2] === "svgChart") result = context.JUnitViewer.svgChart(p
 else if (process.argv[2] === "collectTrend") result = context.JUnitViewer.collectTrend(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "collectPropertyChanges") result = context.JUnitViewer.collectPropertyChanges(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "classnamesOnRun") result = context.JUnitViewer.classnamesOnRun(payload.run);
-else if (process.argv[2] === "buildNumber") result = context.JUnitViewer.buildNumber(payload.run);
 else if (process.argv[2] === "normalizeView") result = context.JUnitViewer.normalizeView(payload.view);
 else throw new Error("unknown operation");
 process.stdout.write(process.argv[2] === "svgChart" ? result : JSON.stringify(result));

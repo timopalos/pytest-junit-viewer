@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
+from pytest_junit_viewer.build_info import installed_build
 from pytest_junit_viewer.view_store import load_view, save_view, view_path
 
 HELPER_HOST = "127.0.0.1"
@@ -36,7 +37,12 @@ def start_helper(
             self._send(204, b"", "text/plain; charset=utf-8")
 
         def do_GET(self) -> None:
-            if urlparse(self.path).path != "/view":
+            path = urlparse(self.path).path
+            if path == "/build":
+                body = json.dumps(installed_build()).encode("utf-8")
+                self._send(200, body, "application/json; charset=utf-8")
+                return
+            if path != "/view":
                 self._send(404, b"not found", "text/plain; charset=utf-8")
                 return
             body = json.dumps(load_view(target)).encode("utf-8")

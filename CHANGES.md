@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.4
+
+The build number at the top is the installed package, not a JUnit property.
+
+- The page shows the installed version, and a git commit when the install recorded one or the code is a checkout. `pytest-junit-viewer helper` serves the same identity at `/build`, so a newer install changes the line after the helper is restarted.
+- Suite property `BUILD_ID` is no longer used for that line. It still appears with the other suite properties.
+
+### Verification
+
+- `python -m pytest`: 16 passed. The page text starts with the package version and does not use `88421` or a `BUILD_ID` lookup for the header.
+
 ## 0.2.3
 
 The page shows the build number, lists classnames for the selected run, and remembers which properties are shown.

@@ -653,14 +653,6 @@
     return Number(value).toFixed(2);
   }
 
-  function buildNumber(run) {
-    var props = (run && run.suiteProperties) || [];
-    for (var i = 0; i < props.length; i++) {
-      if (sameToken(props[i].name, "BUILD_ID")) return props[i].value || "";
-    }
-    return "";
-  }
-
   function classnamesOnRun(run) {
     var seen = {};
     var names = [];
@@ -694,7 +686,6 @@
     svgChart: svgChart,
     collectTrend: collectTrend,
     collectPropertyChanges: collectPropertyChanges,
-    buildNumber: buildNumber,
     classnamesOnRun: classnamesOnRun,
     normalizeView: normalizeView
   };
@@ -705,6 +696,7 @@
   var state = { status: "all" };
   var view = { properties: {} };
   var VIEW_URL = "http://127.0.0.1:8766/view";
+  var BUILD_URL = "http://127.0.0.1:8766/build";
 
   function byId(id) { return document.getElementById(id); }
   function on(node, eventName, fn) { if (node) node.addEventListener(eventName, fn); }
@@ -819,11 +811,21 @@
     xhr.send();
   }
 
-  function showBuild(run) {
-    var el = byId("build-number");
-    if (!el) return;
-    var value = buildNumber(run);
-    el.textContent = value ? "Build " + value : "Build number: not in this run";
+  function refreshInstallBuild() {
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", BUILD_URL);
+    xhr.onload = function () {
+      if (xhr.status !== 200) return;
+      try {
+        var payload = JSON.parse(xhr.responseText);
+      } catch (err) {
+        return;
+      }
+      if (!payload || !payload.label) return;
+      var el = byId("build-number");
+      if (el) el.textContent = "Build " + payload.label;
+    };
+    xhr.send();
   }
 
   function fillTypes() {
@@ -1259,7 +1261,6 @@
     var runs = data.runs || [];
     var index = runIndex();
     byId("folder-label").textContent = data.folderLabel || "No evidence folder chosen yet.";
-    showBuild(index >= 0 ? runs[index] : null);
     if (index < 0 || !runs.length) {
       byId("summary").textContent = "Choose an evidence folder. Each subfolder is one test run, with junit.xml, pytest.xml, or results.xml inside it.";
       byId("stats").textContent = "";
@@ -1358,5 +1359,6 @@
     reader.readAsText(job.file);
   }
 
+  refreshInstallBuild();
   loadView(function () { render(); });
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -4,14 +4,20 @@ from __future__ import annotations
 
 from importlib.resources import files
 
+from pytest_junit_viewer.build_info import installed_build
 from pytest_junit_viewer.theme import CSS
 
 SCRIPT = files("pytest_junit_viewer").joinpath("viewer.js").read_text(encoding="utf-8")
 
 
+def _esc(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def render_page() -> str:
     if "</script" in SCRIPT.lower():
         raise RuntimeError("The viewer script cannot contain a closing script tag.")
+    build = _esc(str(installed_build()["label"]))
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -27,8 +33,8 @@ def render_page() -> str:
 <header class="top">
 <div>
 <h1>pytest junit viewer</h1>
-<p id="build-number">Build number: not in this run</p>
-<p class="sub">The build number is the suite property BUILD_ID.</p>
+<p id="build-number">Build {build}</p>
+<p class="sub">This is the installed pytest-junit-viewer build. A newer install changes it. It is not read from the JUnit file.</p>
 <p id="folder-label" class="sub">No evidence folder chosen yet.</p>
 </div>
 <button id="theme" type="button">Light theme</button>

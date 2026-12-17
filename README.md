@@ -43,7 +43,7 @@ pytest-junit-viewer --open
 
 The page has **Choose evidence folder**. That control is a directory picker (`webkitdirectory`), which Microsoft Edge on Windows 10 supports from `file://`. The page reads the files the browser gives it. Nothing is uploaded.
 
-The top of the page always shows the build number. That value is the suite property `BUILD_ID`. When the selected run has no `BUILD_ID`, the page says the build number is not in that run.
+The top of the page always shows the build of this install: the package version, plus a git commit when the install or checkout has one. Installing a newer build changes that line. It is not taken from the JUnit file. Suite properties such as `BUILD_ID` stay in the property tables.
 
 Pick a run. The classname list contains only testcase classnames on that run. The chart and the full property table then cover every run that has the selected classname. Each property row has Hide, and hidden properties can be shown again with Unhide. By default every property name and value is shown.
 
