@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.23
+
+The property query fills the page width, and comparison values accept wildcards.
+
+- The property query input stretches across the page.
+- In a comparison value, `*` matches any run of characters and `?` matches one character. `status = P*` matches `PASS`, and `status = P?SS` matches `PASS`.
+- When both sides are numbers, `= != < <= > >=` still compare numerically. `odf_seconds >= 95` matches `95.2`.
+
+### Verification
+
+- `python -m pytest`: 31 passed. `P*` and `P?SS` match `PASS`, `F*` does not, and `>= 95` matches `95.2` while `>= 100` does not.
+
 ## 0.2.22
 
 Across runs and This run each have one shared histogram.

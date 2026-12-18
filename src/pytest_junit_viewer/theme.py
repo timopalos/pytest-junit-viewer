@@ -114,6 +114,10 @@ p { margin: 0 0 8px; }
 .filter-row label { flex: 1 1 280px; }
 .suggest-wrap { position: relative; display: inline-block; min-width: 280px; max-width: 100%; }
 .suggest-wrap input { width: 100%; }
+.property-query-row { display: block; }
+.property-query-row label { display: block; flex: none; margin: 0 0 6px; }
+.property-query-row .suggest-wrap { display: block; width: 100%; min-width: 0; max-width: none; }
+.property-query-row input[type="text"] { width: 100%; min-width: 0; max-width: none; }
 .suggest {
   position: absolute;
   z-index: 12;

@@ -1099,9 +1099,26 @@
     return /^-?\d+(?:\.\d+)?$/.test(String(value).replace(/^\s+|\s+$/g, ""));
   }
 
+  function wildcardMatch(text, pattern) {
+    var source = "^";
+    var raw = String(pattern);
+    for (var i = 0; i < raw.length; i++) {
+      var ch = raw.charAt(i);
+      if (ch === "*") source += "[\\s\\S]*";
+      else if (ch === "?") source += "[\\s\\S]";
+      else if ("\\^$+.()|{}[]".indexOf(ch) >= 0) source += "\\" + ch;
+      else source += ch;
+    }
+    return new RegExp(source + "$").test(String(text));
+  }
+
   function compareProperty(left, op, right) {
     var rawLeft = String(left);
     var rawRight = String(right);
+    if (/[*?]/.test(rawRight) && (op === "=" || op === "!=")) {
+      var matched = wildcardMatch(rawLeft, rawRight);
+      return op === "=" ? matched : !matched;
+    }
     var numeric = isNumericText(rawLeft) && isNumericText(rawRight);
     var a = numeric ? parseFloat(rawLeft) : rawLeft;
     var b = numeric ? parseFloat(rawRight) : rawRight;

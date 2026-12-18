@@ -478,6 +478,21 @@ def test_property_query_combines_with_status_and_test_numbers():
     string_miss = dict(visible)
     string_miss["query"] = "status = pass"
     assert _run_page_script("testVisible", string_miss) is False
+    star = dict(visible)
+    star["query"] = "status = P*"
+    assert _run_page_script("testVisible", star) is True
+    one = dict(visible)
+    one["query"] = "status = P?SS"
+    assert _run_page_script("testVisible", one) is True
+    miss = dict(visible)
+    miss["query"] = "status = F*"
+    assert _run_page_script("testVisible", miss) is False
+    still_numeric = dict(visible)
+    still_numeric["query"] = "odf_seconds >= 95"
+    assert _run_page_script("testVisible", still_numeric) is True
+    numeric_miss = dict(visible)
+    numeric_miss["query"] = "odf_seconds >= 100"
+    assert _run_page_script("testVisible", numeric_miss) is False
     either = dict(visible)
     either["query"] = "status = PASS OR odf_seconds < 10 AND status = FAIL"
     assert _run_page_script("testVisible", either) is True
@@ -519,6 +534,8 @@ def test_property_query_combines_with_status_and_test_numbers():
     assert html.index('id="test-numbers"') < html.index('id="property-query"')
     assert 'id="property-suggest"' in html
     assert 'id="property-query-note"' in html
+    assert 'class="filter-row property-query-row"' in html
+    assert ".property-query-row .suggest-wrap { display: block; width: 100%;" in html
 
 
 def test_dynamic_histogram_shares_shown_properties_on_one_axis():
