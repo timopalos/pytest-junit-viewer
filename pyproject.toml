@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pytest-junit-viewer"
-version = "0.2.20"
+version = "0.2.21"
 description = "Dark self-contained HTML page that compares pytest JUnit runs from a folder you pick in the page."
 readme = "README.md"
 requires-python = ">=3.10"

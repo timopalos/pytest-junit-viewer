@@ -1136,7 +1136,51 @@
     return { start: boundary + skipped, prefix: segment.slice(skipped) };
   }
 
+  var COMPARATORS = ["=", "!=", "<", "<=", ">", ">="];
+
+  function caretInQuery(query, caret) {
+    var text = String(query || "");
+    var pos = caret == null ? text.length : caret;
+    if (pos < 0) pos = 0;
+    if (pos > text.length) pos = text.length;
+    return { text: text, pos: pos };
+  }
+
+  function clauseSegment(text, pos) {
+    var upto = text.slice(0, pos);
+    var boundary = 0;
+    var marker = /\b(?:AND|OR)\b/gi;
+    var match;
+    while ((match = marker.exec(upto))) boundary = match.index + match[0].length;
+    return { boundary: boundary, segment: upto.slice(boundary) };
+  }
+
+  function comparatorToken(query, caret) {
+    var placed = caretInQuery(query, caret);
+    var clause = clauseSegment(placed.text, placed.pos);
+    var match = /^(\s*)([^\s!=<>]+)(\s+)([^\s]*)$/.exec(clause.segment);
+    if (!match) return null;
+    var prefix = match[4];
+    for (var i = 0; i < COMPARATORS.length; i++) {
+      if (COMPARATORS[i].indexOf(prefix) === 0) {
+        return {
+          start: clause.boundary + match[1].length + match[2].length + match[3].length,
+          prefix: prefix
+        };
+      }
+    }
+    return null;
+  }
+
   function propertySuggestions(names, query, caret) {
+    var comparator = comparatorToken(query, caret);
+    if (comparator) {
+      var operators = [];
+      for (var c = 0; c < COMPARATORS.length; c++) {
+        if (COMPARATORS[c].indexOf(comparator.prefix) === 0) operators.push(COMPARATORS[c]);
+      }
+      return operators;
+    }
     var token = propertyNameToken(query, caret);
     if (!token || !token.prefix) return [];
     var prefix = token.prefix.toLowerCase();
@@ -1155,12 +1199,18 @@
   }
 
   function acceptPropertySuggestion(query, caret, name) {
-    var text = String(query || "");
-    var pos = caret == null ? text.length : caret;
-    var token = propertyNameToken(text, pos);
-    if (!token) return { text: text, caret: pos };
-    var next = text.slice(0, token.start) + name + text.slice(pos);
-    return { text: next, caret: token.start + String(name).length };
+    var placed = caretInQuery(query, caret);
+    var comparator = comparatorToken(placed.text, placed.pos);
+    if (comparator) {
+      var op = String(name);
+      var withOperator = placed.text.slice(0, comparator.start) + op + " " + placed.text.slice(placed.pos);
+      return { text: withOperator, caret: comparator.start + op.length + 1 };
+    }
+    var token = propertyNameToken(placed.text, placed.pos);
+    if (!token) return { text: placed.text, caret: placed.pos };
+    var inserted = String(name) + " ";
+    var next = placed.text.slice(0, token.start) + inserted + placed.text.slice(placed.pos);
+    return { text: next, caret: token.start + inserted.length };
   }
 
   function classnamesOnRun(run) {

@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.21
+
+Accepting a property name in the query offers a comparator next.
+
+- The accepted name is followed by a space, and the suggestions become `= != < <= > >=`.
+- Accepting a comparator inserts it and another space, so the value can be typed. Click, Tab, and Enter still accept the highlighted suggestion.
+
+### Verification
+
+- `python -m pytest`: 30 passed. Accepting `status` yields `status `, then the six comparators, and accepting `>=` yields `status >= `.
+
 ## 0.2.20
 
 The page drops the intro lines and opens property visibility from a button.

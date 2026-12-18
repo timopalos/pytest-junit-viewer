@@ -500,7 +500,20 @@ def test_property_query_combines_with_status_and_test_numbers():
         "acceptPropertySuggestion",
         {"query": typed, "caret": len(typed), "name": "status"},
     )
-    assert accepted["text"] == "odf_seconds >= 95 AND status"
+    assert accepted["text"] == "odf_seconds >= 95 AND status "
+    assert _run_page_script(
+        "propertySuggestions",
+        {"names": names, "query": accepted["text"], "caret": accepted["caret"]},
+    ) == ["=", "!=", "<", "<=", ">", ">="]
+    compared = _run_page_script(
+        "acceptPropertySuggestion",
+        {"query": accepted["text"], "caret": accepted["caret"], "name": ">="},
+    )
+    assert compared["text"] == "odf_seconds >= 95 AND status >= "
+    assert _run_page_script(
+        "propertySuggestions",
+        {"names": names, "query": "odf_seconds >", "caret": len("odf_seconds >")},
+    ) == [">", ">="]
     html = render_page()
     assert html.index('data-filter="skipped"') < html.index('id="test-numbers"')
     assert html.index('id="test-numbers"') < html.index('id="property-query"')
