@@ -410,6 +410,42 @@ def test_suite_properties_include_generic_gbup_names():
     assert 'id="suite-properties"' in html
 
 
+def test_run_popup_groups_newest_day_first_and_strips_timestamp():
+    parsed = _run_page_script(
+        "parseRunId",
+        {"label": "chat.da54.fullcoldstart-20261218T132231-329d7b"},
+    )
+    assert parsed["name"] == "chat.da54.fullcoldstart"
+    assert parsed["time"] == "13:22:31"
+    assert parsed["date"] == "18.12.2026"
+    assert _run_page_script("parseRunId", {"label": "not-a-run-id"}) is None
+    groups = _run_page_script(
+        "groupRuns",
+        {
+            "runs": [
+                {"label": "chat.da54.fullcoldstart-20261218T090000-aaaaaa", "timestamp": ""},
+                {"label": "chat.da54.fullcoldstart-20261218T132231-329d7b", "timestamp": ""},
+                {"label": "other-20261217T080000-bbbbbb", "timestamp": ""},
+                {"label": "plain-folder", "timestamp": ""},
+            ]
+        },
+    )
+    assert groups[0]["date"] == "18.12.2026"
+    assert [row["text"] for row in groups[0]["rows"]] == [
+        "13:22:31 chat.da54.fullcoldstart",
+        "09:00:00 chat.da54.fullcoldstart",
+    ]
+    assert groups[1]["date"] == "17.12.2026"
+    assert groups[1]["rows"][0]["text"] == "08:00:00 other"
+    assert groups[2]["rows"][0]["text"] == "plain-folder"
+    html = render_page()
+    assert 'id="run-trigger"' in html
+    assert 'id="run-popup"' in html
+    assert 'id="run-close"' in html
+    assert 'id="run-backdrop"' in html
+    assert "<select id=\"run\">" not in html
+
+
 def test_summary_cards_share_one_wrapping_row():
     html = render_page()
     assert ".summary, .stats" in html
@@ -823,6 +859,8 @@ else if (process.argv[2] === "propertyToggleNext") result = context.JUnitViewer.
 else if (process.argv[2] === "propertyNames") result = context.JUnitViewer.propertyNames(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "visibleCardProperties") result = context.JUnitViewer.visibleCardProperties(payload.properties, payload.view, payload.reveal);
 else if (process.argv[2] === "testNumber") result = context.JUnitViewer.testNumber(payload.name);
+else if (process.argv[2] === "parseRunId") result = context.JUnitViewer.parseRunId(payload.label);
+else if (process.argv[2] === "groupRuns") result = context.JUnitViewer.groupRuns(payload.runs);
 else if (process.argv[2] === "parseTestSelection") result = context.JUnitViewer.parseTestSelection(payload.text);
 else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVisible(payload.name, payload.status, payload.statusFilter, payload.selection);
 else throw new Error("unknown operation");

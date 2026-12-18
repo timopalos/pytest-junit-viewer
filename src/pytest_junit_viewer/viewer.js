@@ -880,6 +880,59 @@
     return { step: step, ticks: kept };
   }
 
+  function parseRunId(label) {
+    var match = /^(.*)-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})-([0-9a-fA-F]+)$/.exec(String(label || ""));
+    if (!match || !match[1]) return null;
+    return {
+      name: match[1],
+      date: match[4] + "." + match[3] + "." + match[2],
+      time: match[5] + ":" + match[6] + ":" + match[7],
+      sortKey: match[2] + match[3] + match[4] + match[5] + match[6] + match[7]
+    };
+  }
+
+  function groupRuns(runs) {
+    var items = [];
+    var list = runs || [];
+    for (var i = 0; i < list.length; i++) {
+      var label = list[i].label || "";
+      var parsed = parseRunId(label);
+      var sortKey = parsed ? parsed.sortKey : suiteSortKey(list[i].timestamp);
+      items.push({
+        index: i,
+        text: parsed ? parsed.time + " " + parsed.name : label,
+        date: parsed ? parsed.date : suiteDate(list[i].timestamp),
+        sortKey: sortKey || ""
+      });
+    }
+    items.sort(function (a, b) {
+      if (a.sortKey === b.sortKey) return a.index - b.index;
+      if (!a.sortKey) return 1;
+      if (!b.sortKey) return -1;
+      return a.sortKey < b.sortKey ? 1 : -1;
+    });
+    var groups = [];
+    for (var j = 0; j < items.length; j++) {
+      if (!groups.length || groups[groups.length - 1].date !== items[j].date) {
+        groups.push({ date: items[j].date, rows: [] });
+      }
+      groups[groups.length - 1].rows.push({ index: items[j].index, text: items[j].text });
+    }
+    return groups;
+  }
+
+  function suiteDate(timestamp) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(timestamp || ""));
+    if (!match) return "";
+    return match[3] + "." + match[2] + "." + match[1];
+  }
+
+  function suiteSortKey(timestamp) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})/.exec(String(timestamp || ""));
+    if (!match) return "";
+    return match[1] + match[2] + match[3] + match[4] + match[5] + match[6];
+  }
+
   function testNumber(name) {
     var text = String(name || "");
     var re = /run-0*(\d+)/ig;
@@ -1013,6 +1066,8 @@
     visibleCardProperties: visibleCardProperties,
     propertyNames: propertyNames,
     testNumber: testNumber,
+    parseRunId: parseRunId,
+    groupRuns: groupRuns,
     parseTestSelection: parseTestSelection,
     testVisible: testVisible,
     normalizeView: normalizeView
@@ -1085,18 +1140,75 @@
   }
 
   function fillRuns() {
-    var select = byId("run");
-    var previous = select.value;
-    select.innerHTML = "";
+    var input = byId("run");
+    var previous = input ? input.value : "";
     var runs = data.runs || [];
-    for (var i = 0; i < runs.length; i++) {
-      var opt = document.createElement("option");
-      opt.value = String(i);
-      opt.textContent = runs[i].label;
-      select.appendChild(opt);
+    var groups = groupRuns(runs);
+    var chosen = "";
+    var chosenText = "Select a run";
+    var found = false;
+    for (var g = 0; g < groups.length && !found; g++) {
+      for (var r = 0; r < groups[g].rows.length; r++) {
+        if (String(groups[g].rows[r].index) === previous) {
+          chosen = previous;
+          chosenText = groups[g].rows[r].text;
+          found = true;
+          break;
+        }
+      }
     }
-    if (previous && select.querySelector('option[value="' + previous + '"]')) select.value = previous;
-    else if (runs.length) select.value = String(runs.length - 1);
+    if (!found && groups.length && groups[0].rows.length) {
+      chosen = String(groups[0].rows[0].index);
+      chosenText = groups[0].rows[0].text;
+    }
+    if (input) input.value = chosen;
+    var trigger = byId("run-trigger");
+    if (trigger) trigger.textContent = chosenText;
+    var list = byId("run-list");
+    if (!list) return;
+    list.innerHTML = "";
+    for (var i = 0; i < groups.length; i++) {
+      if (groups[i].date) {
+        var divider = document.createElement("div");
+        divider.className = "run-divider";
+        divider.textContent = groups[i].date;
+        list.appendChild(divider);
+      }
+      for (var rowIndex = 0; rowIndex < groups[i].rows.length; rowIndex++) {
+        var row = groups[i].rows[rowIndex];
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "run-row";
+        button.setAttribute("data-run-index", String(row.index));
+        button.textContent = row.text;
+        if (String(row.index) === chosen) button.className = "run-row is-selected";
+        button.addEventListener("click", function () {
+          var index = this.getAttribute("data-run-index");
+          if (input) input.value = index;
+          if (trigger) trigger.textContent = this.textContent;
+          closeRunPopup();
+          fillTypes();
+          render();
+        });
+        list.appendChild(button);
+      }
+    }
+  }
+
+  function openRunPopup() {
+    var popup = byId("run-popup");
+    var trigger = byId("run-trigger");
+    if (!popup) return;
+    popup.hidden = false;
+    if (trigger) trigger.setAttribute("aria-expanded", "true");
+  }
+
+  function closeRunPopup() {
+    var popup = byId("run-popup");
+    var trigger = byId("run-trigger");
+    if (!popup) return;
+    popup.hidden = true;
+    if (trigger) trigger.setAttribute("aria-expanded", "false");
   }
 
   function addOption(seen, options, kind, value, label) {
@@ -1688,6 +1800,12 @@
     render();
   }
 
+  on(byId("run-trigger"), "click", openRunPopup);
+  on(byId("run-close"), "click", closeRunPopup);
+  on(byId("run-backdrop"), "click", closeRunPopup);
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") closeRunPopup();
+  });
   on(byId("y-scale"), "click", function () {
     state.logScale = !state.logScale;
     byId("y-scale").textContent = state.logScale ? "Linear y-axis" : "Log y-axis";

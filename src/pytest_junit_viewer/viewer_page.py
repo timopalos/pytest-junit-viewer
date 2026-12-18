@@ -42,7 +42,20 @@ def render_page() -> str:
 <div class="controls">
 <label class="button" for="folder">Choose evidence folder</label>
 <input id="folder" type="file" webkitdirectory directory multiple>
-<label>Run <select id="run"></select></label>
+<div class="run-picker">
+<button type="button" id="run-trigger" aria-haspopup="dialog" aria-expanded="false">Select a run</button>
+<input id="run" type="hidden" value="">
+<div id="run-popup" class="run-popup" hidden>
+<div class="run-backdrop" id="run-backdrop"></div>
+<div class="run-dialog" role="dialog" aria-label="Choose a run">
+<div class="run-dialog-head">
+<strong>Runs</strong>
+<button type="button" id="run-close">Close</button>
+</div>
+<div id="run-list"></div>
+</div>
+</div>
+</div>
 <label>Classname <select id="type"></select></label>
 </div>
 <p class="sub">Open this file in Microsoft Edge, including from a file:// address. Choose the evidence folder here. Each subfolder is one test run. The classname list is the testcase classnames on the selected run. The chart and the property table include every run that has that classname. Show and Hide save whether a property is shown. That file is in the user profile, not in this page. The page is dark by default.</p>

@@ -135,6 +135,41 @@ button:focus, select:focus, input:focus, .button:focus {
 }
 .card-head h3 { flex: 1 1 auto; margin: 0 0 8px; }
 .show-card-properties { flex: 0 0 auto; margin: 0; }
+.run-popup[hidden] { display: none; }
+.run-popup { position: fixed; inset: 0; z-index: 30; }
+.run-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); }
+.run-dialog {
+  position: relative;
+  width: min(640px, calc(100% - 32px));
+  margin: 10vh auto;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 12px 16px 16px;
+}
+.run-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.run-divider {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 14px 0 6px;
+}
+.run-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 0 0 6px;
+}
+.run-row.is-selected { border-color: var(--measured); }
+#run-trigger { min-width: 220px; text-align: left; }
 article.test[data-status="passed"] { border-left-color: var(--passed); }
 article.test[data-status="failed"] { border-left-color: var(--failed); }
 article.test[data-status="error"] { border-left-color: var(--error); }

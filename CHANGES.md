@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.18
+
+The run control is a popup, with the newest run first.
+
+- Runs are grouped by day. The divider is `dd.mm.yyyy`, for example `18.12.2026`.
+- `chat.da54.fullcoldstart-20261218T132231-329d7b` is shown as `13:22:31 chat.da54.fullcoldstart`. An id that is not `name-YYYYMMDDTHHMMSS-hash` stays as the raw id.
+- The selected run is highlighted. The popup closes on pick, Escape, backdrop click, or Close. The trigger still shows the selected run.
+
+### Verification
+
+- `python -m pytest`: 28 passed. It uses `chat.da54.fullcoldstart-20261218T132231-329d7b`, checks newest-first grouping, and checks a non-matching id is left raw.
+
 ## 0.2.17
 
 Installing, upgrading, or running `pytest-junit-viewer` does not overwrite `view.json`.
