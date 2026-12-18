@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.16
+
+Suite properties are listed under the summary cards for the selected run.
+
+- Every `<property>` under `<testsuite><properties>` is parsed, including generic names such as `gbup.hostname`, `gbup.board_product`, and `gbup.serial_number`.
+- They appear in their own section directly under Passed, Failed, Errors, Skipped, Total, and Duration. Testcase properties stay on the test cards.
+- If the selected run has no suite properties, that section is omitted.
+
+### Verification
+
+- `python -m pytest`: 26 passed. It parses `gbup.hostname`, `gbup.board_product`, and `gbup.serial_number` from `testsuite/properties` and checks they are not mixed into the testcase property list.
+
 ## 0.2.15
 
 Each histogram shows its summary and can use a logarithmic y-axis. The pointer's x value follows the cursor.

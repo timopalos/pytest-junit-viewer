@@ -67,6 +67,8 @@ h2 { font-size: 22px; margin: 28px 0 12px; }
 h3 { font-size: 18px; margin: 0 0 8px; word-break: break-word; }
 p { margin: 0 0 8px; }
 .sub { color: var(--muted); }
+.suite-properties { margin: 0 0 8px; }
+.suite-properties h2 { font-size: 18px; margin: 4px 0 8px; }
 .summary, .stats {
   display: flex;
   flex-wrap: wrap;

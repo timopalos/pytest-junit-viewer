@@ -342,6 +342,35 @@ def test_one_card_can_show_properties_while_others_stay_hidden():
     assert "justify-content: space-between" in html
 
 
+def test_suite_properties_include_generic_gbup_names():
+    xml = """<testsuites><testsuite name="pytest" time="1" timestamp="2026-03-01T00:00:00">
+      <properties>
+        <property name="gbup.hostname" value="lab-bench"/>
+        <property name="gbup.board_product" value="Orin"/>
+        <property name="gbup.serial_number" value="SN-100"/>
+        <property name="site" value="amsterdam"/>
+      </properties>
+      <testcase classname="bench.power" name="test_voltage" time="1">
+        <properties><property name="requirement" value="REQ-1"/></properties>
+      </testcase>
+    </testsuite></testsuites>"""
+    parsed = _run_page_script("parseXml", {"text": xml})
+    assert parsed["suiteProperties"] == [
+        {"name": "gbup.hostname", "value": "lab-bench"},
+        {"name": "gbup.board_product", "value": "Orin"},
+        {"name": "gbup.serial_number", "value": "SN-100"},
+        {"name": "site", "value": "amsterdam"},
+    ]
+    assert parsed["tests"][0]["properties"] == [{"name": "requirement", "value": "REQ-1"}]
+    empty = _run_page_script(
+        "parseXml",
+        {"text": '<testsuite name="pytest" time="0.1"><testcase classname="c" name="t" time="0.1"/></testsuite>'},
+    )
+    assert empty["suiteProperties"] == []
+    html = render_page()
+    assert 'id="suite-properties"' in html
+
+
 def test_summary_cards_share_one_wrapping_row():
     html = render_page()
     assert ".summary, .stats" in html

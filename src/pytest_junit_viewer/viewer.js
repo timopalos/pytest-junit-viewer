@@ -1376,15 +1376,36 @@
     var summary = run.summary || {};
     var items = [["Passed", summary.passed], ["Failed", summary.failed], ["Errors", summary.errors], ["Skipped", summary.skipped], ["Total", summary.total], ["Duration", summary.duration]];
     for (var i = 0; i < items.length; i++) host.appendChild(statChip(items[i][0], String(items[i][1])));
-    if (run.suiteProperties && run.suiteProperties.length) {
-      host.appendChild(propertyTable(run.suiteProperties, "Suite properties"));
-    }
     if (run.errors && run.errors.length) {
       var note = document.createElement("p");
       note.className = "banner";
       note.textContent = run.errors.join(" ");
       host.appendChild(note);
     }
+  }
+
+  function renderSuiteProperties(run) {
+    var host = byId("suite-properties");
+    if (!host) return;
+    host.innerHTML = "";
+    var props = (run && run.suiteProperties) || [];
+    if (!props.length) return;
+    var title = document.createElement("h2");
+    title.textContent = "Suite properties";
+    host.appendChild(title);
+    var table = document.createElement("table");
+    table.className = "props";
+    var head = document.createElement("tr");
+    appendCell(head, "th", "Property");
+    appendCell(head, "th", "Value");
+    table.appendChild(head);
+    for (var i = 0; i < props.length; i++) {
+      var row = document.createElement("tr");
+      appendCell(row, "td", props[i].name);
+      appendCell(row, "td", props[i].value);
+      table.appendChild(row);
+    }
+    host.appendChild(table);
   }
 
   function addBlock(parent, title, text) {
@@ -1632,6 +1653,7 @@
     byId("folder-label").textContent = data.folderLabel || "No evidence folder chosen yet.";
     if (index < 0 || !runs.length) {
       byId("summary").textContent = "Choose an evidence folder. Each subfolder is one test run, with junit.xml, pytest.xml, or results.xml inside it.";
+      if (byId("suite-properties")) byId("suite-properties").innerHTML = "";
       byId("stats").textContent = "";
       byId("trend").textContent = "";
       byId("property-changes").textContent = "";
@@ -1642,6 +1664,7 @@
     }
     var run = runs[index];
     renderSummary(run);
+    renderSuiteProperties(run);
     var sel = typeSelection();
     var trendPoints = collectTrend(runs, sel && sel.kind, sel && sel.value);
     var typeLabel = sel ? sel.value : "classname";
