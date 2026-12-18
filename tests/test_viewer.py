@@ -294,6 +294,27 @@ def test_property_list_is_names_with_show_hide_and_starts_hidden():
     assert "Across runs" not in html.split("Properties")[1][:400]
 
 
+def test_card_property_button_matches_the_properties_list():
+    assert _run_page_script("propertyToggleLabel", {"view": {"properties": {}}, "name": "requirement"}) == "Show"
+    assert _run_page_script(
+        "propertyToggleLabel",
+        {"view": {"properties": {"requirement": "hidden"}}, "name": "requirement"},
+    ) == "Show"
+    assert _run_page_script(
+        "propertyToggleLabel",
+        {"view": {"properties": {"requirement": "shown"}}, "name": "requirement"},
+    ) == "Hide"
+    assert _run_page_script("propertyToggleNext", {"view": {"properties": {}}, "name": "requirement"}) == "shown"
+    assert _run_page_script(
+        "propertyToggleNext",
+        {"view": {"properties": {"requirement": "shown"}}, "name": "requirement"},
+    ) == "hidden"
+    assert _run_page_script(
+        "propertyToggleNext",
+        {"view": {"properties": {"component": "shown"}}, "name": "requirement"},
+    ) == "shown"
+
+
 def test_one_card_can_show_properties_while_others_stay_hidden():
     props = [
         {"name": "requirement", "value": "REQ-15"},
@@ -687,6 +708,8 @@ else if (process.argv[2] === "collectPropertyChanges") result = context.JUnitVie
 else if (process.argv[2] === "classnamesOnRun") result = context.JUnitViewer.classnamesOnRun(payload.run);
 else if (process.argv[2] === "normalizeView") result = context.JUnitViewer.normalizeView(payload.view);
 else if (process.argv[2] === "propertyShown") result = context.JUnitViewer.propertyShown(payload.view, payload.name);
+else if (process.argv[2] === "propertyToggleLabel") result = context.JUnitViewer.propertyToggleLabel(payload.view, payload.name);
+else if (process.argv[2] === "propertyToggleNext") result = context.JUnitViewer.propertyToggleNext(payload.view, payload.name);
 else if (process.argv[2] === "propertyNames") result = context.JUnitViewer.propertyNames(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "visibleCardProperties") result = context.JUnitViewer.visibleCardProperties(payload.properties, payload.view, payload.reveal);
 else if (process.argv[2] === "testNumber") result = context.JUnitViewer.testNumber(payload.name);

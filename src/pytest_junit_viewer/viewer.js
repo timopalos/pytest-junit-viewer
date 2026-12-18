@@ -881,6 +881,14 @@
     return !!(props && props[name] === "shown");
   }
 
+  function propertyToggleLabel(settings, name) {
+    return propertyShown(settings, name) ? "Hide" : "Show";
+  }
+
+  function propertyToggleNext(settings, name) {
+    return propertyShown(settings, name) ? "hidden" : "shown";
+  }
+
   function propertyNames(runs, kind, value) {
     var report = collectPropertyChanges(runs, kind, value);
     var names = [];
@@ -917,6 +925,8 @@
     collectPropertyChanges: collectPropertyChanges,
     classnamesOnRun: classnamesOnRun,
     propertyShown: propertyShown,
+    propertyToggleLabel: propertyToggleLabel,
+    propertyToggleNext: propertyToggleNext,
     visibleCardProperties: visibleCardProperties,
     propertyNames: propertyNames,
     testNumber: testNumber,
@@ -1391,9 +1401,10 @@
     table.appendChild(head);
     for (var rowIndex = 0; rowIndex < visible.length; rowIndex++) {
       var row = document.createElement("tr");
-      appendCell(row, "td", visible[rowIndex].name);
+      var propertyName = visible[rowIndex].name;
+      appendCell(row, "td", propertyName);
       appendCell(row, "td", visible[rowIndex].value);
-      row.appendChild(visibilityButton(visible[rowIndex].name, "hidden", "Hide"));
+      row.appendChild(visibilityButton(propertyName, propertyToggleNext(view, propertyName), propertyToggleLabel(view, propertyName)));
       table.appendChild(row);
     }
     wrap.appendChild(table);
@@ -1436,13 +1447,12 @@
       var label = document.createElement("span");
       label.textContent = names[i];
       item.appendChild(label);
-      var shown = !isHidden(names[i]);
       var button = document.createElement("button");
       button.type = "button";
-      button.textContent = shown ? "Hide" : "Show";
-      (function (name, next) {
-        button.addEventListener("click", function () { setVisibility(name, next); });
-      })(names[i], shown ? "hidden" : "shown");
+      button.textContent = propertyToggleLabel(view, names[i]);
+      (function (name) {
+        button.addEventListener("click", function () { setVisibility(name, propertyToggleNext(view, name)); });
+      })(names[i]);
       item.appendChild(button);
       list.appendChild(item);
     }

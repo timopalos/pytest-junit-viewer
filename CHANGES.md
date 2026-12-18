@@ -1,5 +1,15 @@
 # Changes
 
+## 0.2.14
+
+The button on each property row uses the same show/hide state as the Properties list.
+
+- A hidden property is labeled Show. A shown property is labeled Hide. Clicking it writes the same saved view as the Properties list, so both controls stay in sync.
+
+### Verification
+
+- `python -m pytest`: 24 passed. An empty or hidden view labels `requirement` Show, and a shown view labels it Hide and toggles back to hidden.
+
 ## 0.2.13
 
 The Show properties / Hide properties button sits in the top right of each test card.
