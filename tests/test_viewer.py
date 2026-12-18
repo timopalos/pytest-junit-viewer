@@ -146,6 +146,15 @@ def test_case_insensitive_filename(tmp_path: Path):
     assert found[0].tests[0].classname == "c"
 
 
+def test_summary_cards_share_one_wrapping_row():
+    html = render_page()
+    assert ".summary, .stats" in html
+    assert "flex-wrap: wrap" in html
+    assert "flex: 1 1 140px" in html
+    assert "#summary > div { flex: 1 1 100%; }" not in html
+    assert "#summary > div:not(.stat) { flex: 1 1 100%; }" in html
+
+
 def test_page_is_dark_and_chooses_the_folder_itself():
     html = render_page()
     assert "<body>" in html

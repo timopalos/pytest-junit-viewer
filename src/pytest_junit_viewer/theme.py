@@ -178,7 +178,7 @@ pre {
   color: var(--bad);
   min-height: 1.2em;
 }
-#summary > div { flex: 1 1 100%; }
+#summary > div:not(.stat) { flex: 1 1 100%; }
 table.props, table.changes {
   width: 100%;
   border-collapse: collapse;

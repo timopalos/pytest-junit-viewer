@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.6
+
+The six summary cards sit on one row and wrap on a narrow window.
+
+- Passed, failed, errors, skipped, total, and duration use the row layout again. A rule that made every box in that section full width was stacking them.
+- Suite property tables under the cards still use the full width. The rest of the page is unchanged.
+
+### Verification
+
+- `python -m pytest`: 18 passed. The summary cards keep a 140px flex basis and are allowed to wrap. Only non-card blocks in that section are forced to full width.
+
 ## 0.2.5
 
 Property-value charts are histograms, and each x-axis fits its own values.
