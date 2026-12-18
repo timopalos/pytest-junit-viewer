@@ -253,6 +253,35 @@ pre {
 .grid { stroke: var(--grid); stroke-width: 1; }
 .point { fill: var(--measured); }
 .bar { fill: var(--measured); }
+.dynamic-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+.dynamic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 4px 4px 10px;
+}
+.dynamic-chip button { padding: 2px 8px; }
+.dynamic-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+  color: var(--text);
+}
+.dynamic-legend span {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
 .point.outside { fill: var(--bad); }
 .chart-label {
   fill: var(--muted);

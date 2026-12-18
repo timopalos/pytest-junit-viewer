@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.22
+
+Across runs and This run each have one shared histogram.
+
+- **Add** opens a popup of properties that are currently shown. The same selection is drawn on both dynamic histograms, each property in its own color, on one x-axis.
+- An **×** after a selected property removes it from both histograms.
+
+### Verification
+
+- `python -m pytest`: 31 passed. Two series at 1–2 and 10 share an axis from 1 to 10 in `#79b8ff` and `#3ddc97`. A hidden property is not offered, and a property already selected is left out of the picker.
+
 ## 0.2.21
 
 Accepting a property name in the query offers a comparator next.

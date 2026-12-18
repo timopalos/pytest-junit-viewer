@@ -521,6 +521,48 @@ def test_property_query_combines_with_status_and_test_numbers():
     assert 'id="property-query-note"' in html
 
 
+def test_dynamic_histogram_shares_shown_properties_on_one_axis():
+    svg = _run_page_script(
+        "overlayHistogram",
+        {
+            "series": [
+                {"name": "odf_seconds", "values": [1, 2], "color": "#79b8ff"},
+                {"name": "reachable_seconds", "values": [10], "color": "#3ddc97"},
+            ],
+            "scale": "linear",
+        },
+    )
+    assert 'data-lo="1"' in svg
+    assert 'data-hi="10"' in svg
+    assert "#79b8ff" in svg
+    assert "#3ddc97" in svg
+    assert svg.count('class="overlay-bar"') >= 2
+    choices = _run_page_script(
+        "overlayChoices",
+        {
+            "names": ["odf_seconds", "reachable_seconds", "status"],
+            "view": {"properties": {"odf_seconds": "shown", "reachable_seconds": "hidden"}},
+            "selected": [],
+        },
+    )
+    assert choices == ["odf_seconds"]
+    again = _run_page_script(
+        "overlayChoices",
+        {
+            "names": ["odf_seconds", "reachable_seconds"],
+            "view": {"properties": {"odf_seconds": "shown", "reachable_seconds": "shown"}},
+            "selected": ["odf_seconds"],
+        },
+    )
+    assert again == ["reachable_seconds"]
+    html = render_page()
+    assert html.index('id="dynamic-trend"') < html.index('id="trend"')
+    assert html.index("This run") < html.index('id="dynamic-run"')
+    assert html.index('id="dynamic-run"') < html.index('id="run-charts"')
+    assert 'id="dynamic-popup"' in html
+    assert 'id="dynamic-close"' in html
+
+
 def test_folder_prompt_and_property_visibility_popup():
     html = render_page()
     assert "This is the installed" not in html
@@ -935,6 +977,8 @@ if (process.argv[2] === "buildModel") result = context.JUnitViewer.buildModel(pa
 else if (process.argv[2] === "parseXml") result = context.JUnitViewer.parseXml(payload.text);
 else if (process.argv[2] === "svgChart") result = context.JUnitViewer.svgChart(payload.points, payload.title);
 else if (process.argv[2] === "histogram") result = context.JUnitViewer.histogram(payload.values, payload.title, payload.scale);
+else if (process.argv[2] === "overlayHistogram") result = context.JUnitViewer.overlayHistogram(payload.series, payload.scale);
+else if (process.argv[2] === "overlayChoices") result = context.JUnitViewer.overlayChoices(payload.names, payload.view, payload.selected);
 else if (process.argv[2] === "histogramStats") result = context.JUnitViewer.histogramStats(payload.values);
 else if (process.argv[2] === "barFraction") result = context.JUnitViewer.barFraction(payload.count, payload.peak, payload.logScale);
 else if (process.argv[2] === "histogramPointerValue") result = context.JUnitViewer.histogramPointerValue(payload.pointerX, payload.padLeft, payload.plotWidth, payload.lo, payload.hi);
@@ -956,7 +1000,7 @@ else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVis
 else if (process.argv[2] === "propertySuggestions") result = context.JUnitViewer.propertySuggestions(payload.names, payload.query, payload.caret);
 else if (process.argv[2] === "acceptPropertySuggestion") result = context.JUnitViewer.acceptPropertySuggestion(payload.query, payload.caret, payload.name);
 else throw new Error("unknown operation");
-process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "histogram" ? result : JSON.stringify(result));
+process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "histogram" || process.argv[2] === "overlayHistogram" ? result : JSON.stringify(result));
 """
     completed = subprocess.run(
         ["node", "-e", script, str(VIEWER_JS), operation],
@@ -966,6 +1010,6 @@ process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "hist
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
-    if operation in {"svgChart", "histogram"}:
+    if operation in {"svgChart", "histogram", "overlayHistogram"}:
         return completed.stdout
     return json.loads(completed.stdout)

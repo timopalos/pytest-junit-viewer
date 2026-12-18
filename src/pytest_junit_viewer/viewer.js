@@ -791,6 +791,111 @@
     return parts.join("");
   }
 
+  var OVERLAY_COLORS = ["#79b8ff", "#3ddc97", "#ffb020", "#d2b4ff", "#ff7b7b", "#7ee0d6", "#f5d76e", "#ff9ec8"];
+
+  function overlayChoices(names, settings, selected) {
+    var taken = {};
+    var chosen = selected || [];
+    for (var i = 0; i < chosen.length; i++) taken[chosen[i]] = true;
+    var choices = [];
+    var list = names || [];
+    for (var n = 0; n < list.length; n++) {
+      if (taken[list[n]]) continue;
+      if (!propertyShown(settings, list[n])) continue;
+      choices.push(list[n]);
+    }
+    return choices;
+  }
+
+  function overlayHistogram(series, scale) {
+    var width = 800;
+    var height = 300;
+    var padL = 48;
+    var padR = 16;
+    var padT = 36;
+    var padB = 56;
+    var logScale = scale === "log";
+    var lists = [];
+    var all = [];
+    var source = series || [];
+    for (var i = 0; i < source.length; i++) {
+      var nums = [];
+      var values = source[i].values || [];
+      for (var v = 0; v < values.length; v++) {
+        if (typeof values[v] === "number" && values[v] === values[v]) nums.push(values[v]);
+      }
+      if (!nums.length) continue;
+      lists.push({
+        name: source[i].name || "",
+        values: nums,
+        color: source[i].color || OVERLAY_COLORS[lists.length % OVERLAY_COLORS.length]
+      });
+      for (var n = 0; n < nums.length; n++) all.push(nums[n]);
+    }
+    if (!lists.length) {
+      return '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="Combined histogram">' +
+        '<text class="chart-label" x="24" y="40">No numeric values for this histogram.</text></svg>';
+    }
+    var lo = all[0];
+    var hi = all[0];
+    for (var a = 1; a < all.length; a++) {
+      if (all[a] < lo) lo = all[a];
+      if (all[a] > hi) hi = all[a];
+    }
+    var template = histogramCounts(all, lo, hi);
+    var counts = [];
+    var peak = 1;
+    for (var s = 0; s < lists.length; s++) {
+      var row = [];
+      for (var b = 0; b < template.length; b++) row.push(0);
+      for (var k = 0; k < lists[s].values.length; k++) {
+        var index = 0;
+        if (hi > lo) {
+          index = Math.floor((lists[s].values[k] - lo) / template.bin + 1e-9);
+          if (index >= template.length) index = template.length - 1;
+          if (index < 0) index = 0;
+        }
+        row[index] += 1;
+        if (row[index] > peak) peak = row[index];
+      }
+      counts.push(row);
+    }
+    var innerH = height - padT - padB;
+    var yAxis = logScale ? logCountTicks(peak, innerH) : countTicks(peak, innerH);
+    padL = Math.max(padL, 16 + 8 * String(peak).length);
+    var innerW = width - padL - padR;
+    var parts = [
+      '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="Combined histogram" data-lo="' + lo +
+        '" data-hi="' + hi + '" data-pad-left="' + padL + '" data-plot-width="' + innerW + '" data-scale="' +
+        (logScale ? "log" : "linear") + '">',
+      "<title>Combined histogram</title>"
+    ];
+    for (var tick = 0; tick < yAxis.ticks.length; tick++) {
+      var gy = tickY(yAxis.ticks[tick], peak, innerH, padT, logScale);
+      parts.push('<line class="grid" x1="' + padL + '" y1="' + num(gy) + '" x2="' + (width - padR) + '" y2="' + num(gy) + '"/>');
+      parts.push('<text class="chart-label y-tick" x="' + (padL - 8) + '" y="' + num(gy + 4) + '" text-anchor="end">' + yAxis.ticks[tick] + "</text>");
+    }
+    var slot = innerW / template.length;
+    var group = slot / lists.length;
+    for (var bar = 0; bar < template.length; bar++) {
+      for (var seriesIndex = 0; seriesIndex < lists.length; seriesIndex++) {
+        var count = counts[seriesIndex][bar];
+        var barH = innerH * barFraction(count, peak, logScale);
+        var x = padL + slot * bar + group * seriesIndex + 1;
+        var y = padT + innerH - barH;
+        parts.push('<rect class="overlay-bar" style="fill:' + lists[seriesIndex].color + '" x="' + num(x) + '" y="' + num(y) +
+          '" width="' + num(Math.max(1, group - 2)) + '" height="' + num(barH) + '"><title>' +
+          escapeHtml(lists[seriesIndex].name + " " + formatNumber(template[bar].lo) + "–" + formatNumber(template[bar].hi) + ": " + count) +
+          "</title></rect>");
+      }
+    }
+    parts.push('<text class="chart-label" x="' + padL + '" y="' + (height - 28) + '">' + escapeHtml(formatNumber(lo)) + "</text>");
+    parts.push('<text class="chart-label" text-anchor="end" x="' + (width - padR) + '" y="' + (height - 28) + '">' + escapeHtml(formatNumber(hi)) + "</text>");
+    parts.push('<text class="chart-label hist-pointer" visibility="hidden" y="' + (height - 8) + '" text-anchor="middle"></text>');
+    parts.push("</svg>");
+    return parts.join("");
+  }
+
   function valuesAreWhole(values) {
     for (var i = 0; i < values.length; i++) {
       if (Math.abs(values[i] - Math.round(values[i])) > 1e-9) return false;
@@ -1301,13 +1406,15 @@
     parsePropertyQuery: parsePropertyQuery,
     propertySuggestions: propertySuggestions,
     acceptPropertySuggestion: acceptPropertySuggestion,
+    overlayHistogram: overlayHistogram,
+    overlayChoices: overlayChoices,
     normalizeView: normalizeView
   };
 
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "01", propertyQuery: "", revealed: {}, logScale: false };
+  var state = { status: "all", testNumbers: "01", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [] };
   var view = { properties: {} };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -2092,6 +2199,114 @@
     if (!drawn) host.textContent = "No numeric property values for this classname.";
   }
 
+  function seriesColor(name) {
+    var index = 0;
+    var selected = state.dynamicProperties || [];
+    for (var i = 0; i < selected.length; i++) {
+      if (!propertyShown(view, selected[i])) continue;
+      if (selected[i] === name) return OVERLAY_COLORS[index % OVERLAY_COLORS.length];
+      index += 1;
+    }
+    return OVERLAY_COLORS[0];
+  }
+
+  function renderDynamicHistogram(host, series) {
+    if (!host) return;
+    host.innerHTML = "";
+    var block = document.createElement("div");
+    block.className = "panel dynamic-histogram";
+    var picks = document.createElement("div");
+    picks.className = "dynamic-picks";
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "dynamic-add";
+    add.textContent = "Add";
+    add.addEventListener("click", openDynamicPopup);
+    picks.appendChild(add);
+    var selected = state.dynamicProperties || [];
+    for (var i = 0; i < selected.length; i++) picks.appendChild(dynamicChip(selected[i]));
+    block.appendChild(picks);
+    var plotted = [];
+    var byName = {};
+    for (var s = 0; s < series.length; s++) byName[series[s].name] = series[s];
+    for (var n = 0; n < selected.length; n++) {
+      if (!propertyShown(view, selected[n])) continue;
+      var item = byName[selected[n]];
+      if (!item || !item.values.length) continue;
+      plotted.push({ name: item.name, values: item.values, color: seriesColor(item.name) });
+    }
+    if (plotted.length) {
+      var legend = document.createElement("ul");
+      legend.className = "dynamic-legend";
+      for (var p = 0; p < plotted.length; p++) {
+        var entry = document.createElement("li");
+        var swatch = document.createElement("span");
+        swatch.style.background = plotted[p].color;
+        entry.appendChild(swatch);
+        entry.appendChild(document.createTextNode(plotted[p].name));
+        legend.appendChild(entry);
+      }
+      var chart = document.createElement("div");
+      chart.className = "chart";
+      chart.innerHTML = overlayHistogram(plotted, state.logScale ? "log" : "linear");
+      var svg = chart.querySelector("svg");
+      if (svg) attachHistogramPointer(svg);
+      block.appendChild(legend);
+      block.appendChild(chart);
+    }
+    host.appendChild(block);
+  }
+
+  function dynamicChip(name) {
+    var chip = document.createElement("span");
+    chip.className = "dynamic-chip";
+    chip.appendChild(document.createTextNode(name));
+    var remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", "Remove " + name);
+    remove.addEventListener("click", function () {
+      var next = [];
+      var selected = state.dynamicProperties || [];
+      for (var i = 0; i < selected.length; i++) if (selected[i] !== name) next.push(selected[i]);
+      state.dynamicProperties = next;
+      render();
+    });
+    chip.appendChild(remove);
+    return chip;
+  }
+
+  function openDynamicPopup() {
+    var popup = byId("dynamic-popup");
+    var list = byId("dynamic-choices");
+    if (!popup || !list) return;
+    list.innerHTML = "";
+    var sel = typeSelection();
+    var names = propertyNames(data.runs || [], sel && sel.kind, sel && sel.value);
+    var choices = overlayChoices(names, view, state.dynamicProperties);
+    if (!choices.length) {
+      list.textContent = "No other shown properties. Show a property first, then add it here.";
+    }
+    for (var i = 0; i < choices.length; i++) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "run-row";
+      button.textContent = choices[i];
+      button.addEventListener("click", function () {
+        state.dynamicProperties.push(this.textContent);
+        closeDynamicPopup();
+        render();
+      });
+      list.appendChild(button);
+    }
+    popup.hidden = false;
+  }
+
+  function closeDynamicPopup() {
+    var popup = byId("dynamic-popup");
+    if (popup) popup.hidden = true;
+  }
+
   function render() {
     var runs = data.runs || [];
     var index = runIndex();
@@ -2100,8 +2315,10 @@
       if (byId("suite-properties")) byId("suite-properties").innerHTML = "";
       byId("stats").textContent = "";
       byId("trend").textContent = "";
+      if (byId("dynamic-trend")) byId("dynamic-trend").textContent = "";
       byId("property-changes").textContent = "";
       byId("run-charts").textContent = "";
+      if (byId("dynamic-run")) byId("dynamic-run").textContent = "";
       byId("tests").textContent = "";
       byId("trend-caption").textContent = "";
       return;
@@ -2114,10 +2331,13 @@
     var typeLabel = sel ? sel.value : "classname";
     byId("trend-caption").textContent = "Histograms of numeric properties for " + typeLabel + ". Each x-axis runs from the smallest to the largest value in that histogram, including every run with this classname.";
     renderStats(trendPoints);
-    drawHistograms(byId("trend"), numericSeries(runs, sel && sel.kind, sel && sel.value));
+    var across = numericSeries(runs, sel && sel.kind, sel && sel.value);
+    renderDynamicHistogram(byId("dynamic-trend"), across);
+    drawHistograms(byId("trend"), across);
     renderPropertyChanges(runs, sel && sel.kind, sel && sel.value);
-    var host = byId("run-charts");
-    drawHistograms(host, numericSeries([run], sel && sel.kind, sel && sel.value));
+    var current = numericSeries([run], sel && sel.kind, sel && sel.value);
+    renderDynamicHistogram(byId("dynamic-run"), current);
+    drawHistograms(byId("run-charts"), current);
     renderTests(run);
   }
 
@@ -2141,8 +2361,11 @@
     if (event.key === "Escape") {
       closeRunPopup();
       closePropertyPopup();
+      closeDynamicPopup();
     }
   });
+  on(byId("dynamic-close"), "click", closeDynamicPopup);
+  on(byId("dynamic-backdrop"), "click", closeDynamicPopup);
   on(byId("property-visibility"), "click", openPropertyPopup);
   on(byId("property-close"), "click", closePropertyPopup);
   on(byId("property-backdrop"), "click", closePropertyPopup);

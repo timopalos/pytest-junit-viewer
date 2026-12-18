@@ -77,8 +77,20 @@ def render_page() -> str:
 </div>
 <p id="trend-caption" class="sub"></p>
 <div id="stats" class="summary"></div>
+<div id="dynamic-trend"></div>
 <div id="trend" class="chart"></div>
+<div id="dynamic-popup" class="run-popup" hidden>
+<div class="run-backdrop" id="dynamic-backdrop"></div>
+<div class="run-dialog" role="dialog" aria-label="Add properties">
+<div class="run-dialog-head">
+<strong>Shown properties</strong>
+<button type="button" id="dynamic-close">Close</button>
+</div>
+<div id="dynamic-choices"></div>
+</div>
+</div>
 <h2>This run</h2>
+<div id="dynamic-run"></div>
 <div id="run-charts"></div>
 <h2>Tests</h2>
 <div class="filters">
