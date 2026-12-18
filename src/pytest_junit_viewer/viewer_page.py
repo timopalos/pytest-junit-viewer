@@ -50,6 +50,7 @@ def render_page() -> str:
 <p id="error" class="banner"></p>
 <section id="summary" class="summary" aria-label="Summary"></section>
 <h2>Histograms across runs</h2>
+<button id="y-scale" type="button">Log y-axis</button>
 <p id="trend-caption" class="sub"></p>
 <div id="stats" class="summary"></div>
 <div id="trend" class="chart"></div>

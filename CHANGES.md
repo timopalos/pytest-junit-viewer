@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.15
+
+Each histogram shows its summary and can use a logarithmic y-axis. The pointer's x value follows the cursor.
+
+- Count, min, max, standard deviation, and average are printed on the histogram.
+- **Log y-axis** switches the scale. Empty bins stay at zero height, and a count of 1 stays visible beside a tall spike such as `odf_seconds` clustered near 92.5 with an outlier at 172.578.
+- Moving the pointer over a histogram shows that x value under the axis. It follows the pointer and disappears when the pointer leaves.
+
+### Verification
+
+- `python -m pytest`: 25 passed. Eighty values at 92.5, 20 at 92.6, and one at 172.578. The log fraction for a count of 1 is above 0.05, a count of 0 is 0, and the pointer maps the plot edges to 92.5 and 172.578.
+
 ## 0.2.14
 
 The button on each property row uses the same show/hide state as the Properties list.

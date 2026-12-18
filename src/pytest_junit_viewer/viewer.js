@@ -689,13 +689,52 @@
     return result;
   }
 
-  function histogram(values, title) {
+  function histogramStats(values) {
+    var nums = [];
+    for (var i = 0; i < (values || []).length; i++) {
+      if (typeof values[i] === "number" && values[i] === values[i]) nums.push(values[i]);
+    }
+    if (!nums.length) return { count: 0, min: null, max: null, average: null, stdev: null };
+    var lo = nums[0];
+    var hi = nums[0];
+    var sum = 0;
+    for (var n = 0; n < nums.length; n++) {
+      if (nums[n] < lo) lo = nums[n];
+      if (nums[n] > hi) hi = nums[n];
+      sum += nums[n];
+    }
+    var average = sum / nums.length;
+    var variance = 0;
+    for (var k = 0; k < nums.length; k++) {
+      var delta = nums[k] - average;
+      variance += delta * delta;
+    }
+    var stdev = nums.length > 1 ? Math.sqrt(variance / (nums.length - 1)) : 0;
+    return { count: nums.length, min: lo, max: hi, average: average, stdev: stdev };
+  }
+
+  function barFraction(count, peak, logScale) {
+    if (!(count > 0) || !(peak > 0)) return 0;
+    if (!logScale) return count / peak;
+    return Math.log(1 + count) / Math.log(1 + peak);
+  }
+
+  function histogramPointerValue(pointerX, padLeft, plotWidth, lo, hi) {
+    if (!(plotWidth > 0) || lo === hi) return lo;
+    var t = (pointerX - padLeft) / plotWidth;
+    if (t < 0) t = 0;
+    if (t > 1) t = 1;
+    return lo + t * (hi - lo);
+  }
+
+  function histogram(values, title, scale) {
     var width = 800;
-    var height = 280;
+    var height = 300;
     var padL = 48;
     var padR = 16;
-    var padT = 28;
-    var padB = 42;
+    var padT = 36;
+    var padB = 56;
+    var logScale = scale === "log";
     var label = escapeHtml(title || "Values");
     var nums = [];
     for (var i = 0; i < (values || []).length; i++) {
@@ -714,31 +753,40 @@
     var bins = histogramCounts(nums, lo, hi);
     var peak = 1;
     for (var b = 0; b < bins.length; b++) if (bins[b].count > peak) peak = bins[b].count;
+    var stats = histogramStats(nums);
     var innerH = height - padT - padB;
-    var yAxis = countTicks(peak, innerH);
+    var yAxis = logScale ? logCountTicks(peak, innerH) : countTicks(peak, innerH);
     padL = Math.max(padL, 16 + 8 * String(peak).length);
     var innerW = width - padL - padR;
     var parts = [
       '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + label + '" data-min="' +
-        escapeHtml(formatNumber(lo)) + '" data-max="' + escapeHtml(formatNumber(hi)) + '" data-bin="' +
-        escapeHtml(String(bins.bin)) + '" data-y-step="' + yAxis.step + '">',
-      "<title>" + label + "</title>"
+        escapeHtml(formatNumber(lo)) + '" data-max="' + escapeHtml(formatNumber(hi)) + '" data-lo="' + lo +
+        '" data-hi="' + hi + '" data-bin="' + escapeHtml(String(bins.bin)) + '" data-y-step="' + yAxis.step +
+        '" data-scale="' + (logScale ? "log" : "linear") + '" data-count="' + stats.count +
+        '" data-pad-left="' + padL + '" data-plot-width="' + innerW + '">',
+      "<title>" + label + "</title>",
+      '<text class="chart-label hist-stats" x="' + padL + '" y="16">count ' + stats.count +
+        "   min " + escapeHtml(formatNumber(stats.min)) +
+        "   max " + escapeHtml(formatNumber(stats.max)) +
+        "   stdev " + escapeHtml(formatNumber(stats.stdev)) +
+        "   average " + escapeHtml(formatNumber(stats.average)) + "</text>"
     ];
     for (var tick = 0; tick < yAxis.ticks.length; tick++) {
-      var gy = padT + innerH - (innerH * yAxis.ticks[tick] / peak);
+      var gy = tickY(yAxis.ticks[tick], peak, innerH, padT, logScale);
       parts.push('<line class="grid" x1="' + padL + '" y1="' + num(gy) + '" x2="' + (width - padR) + '" y2="' + num(gy) + '"/>');
       parts.push('<text class="chart-label y-tick" x="' + (padL - 8) + '" y="' + num(gy + 4) + '" text-anchor="end">' + yAxis.ticks[tick] + "</text>");
     }
     var slot = innerW / bins.length;
     for (var bar = 0; bar < bins.length; bar++) {
-      var barH = innerH * bins[bar].count / peak;
+      var barH = innerH * barFraction(bins[bar].count, peak, logScale);
       var x = padL + slot * bar + 2;
       var y = padT + innerH - barH;
       parts.push('<rect class="bar" x="' + num(x) + '" y="' + num(y) + '" width="' + num(Math.max(1, slot - 4)) + '" height="' + num(barH) + '"><title>' +
         escapeHtml(formatNumber(bins[bar].lo) + "–" + formatNumber(bins[bar].hi) + ": " + bins[bar].count) + "</title></rect>");
     }
-    parts.push('<text class="chart-label" x="' + padL + '" y="' + (height - 14) + '">' + escapeHtml(formatNumber(lo)) + "</text>");
-    parts.push('<text class="chart-label" text-anchor="end" x="' + (width - padR) + '" y="' + (height - 14) + '">' + escapeHtml(formatNumber(hi)) + "</text>");
+    parts.push('<text class="chart-label" x="' + padL + '" y="' + (height - 28) + '">' + escapeHtml(formatNumber(lo)) + "</text>");
+    parts.push('<text class="chart-label" text-anchor="end" x="' + (width - padR) + '" y="' + (height - 28) + '">' + escapeHtml(formatNumber(hi)) + "</text>");
+    parts.push('<text class="chart-label hist-pointer" visibility="hidden" y="' + (height - 8) + '" text-anchor="middle"></text>');
     parts.push("</svg>");
     return parts.join("");
   }
@@ -798,6 +846,38 @@
       if (pixelGap >= gap) ticks.push(peak);
     }
     return { step: step, ticks: ticks };
+  }
+
+  function tickY(tick, peak, innerH, padT, logScale) {
+    if (!logScale) return padT + innerH - (innerH * tick / peak);
+    if (!(tick > 0)) return padT + innerH;
+    return padT + innerH - innerH * barFraction(tick, peak, true);
+  }
+
+  function logCountTicks(peak, innerH) {
+    var gap = 18;
+    var candidates = [];
+    function push(value) {
+      if (value >= 1 && value <= peak && candidates[candidates.length - 1] !== value) candidates.push(value);
+    }
+    var magnitude = 1;
+    while (magnitude <= peak) {
+      push(magnitude);
+      push(2 * magnitude);
+      push(5 * magnitude);
+      magnitude *= 10;
+    }
+    push(peak);
+    var kept = [];
+    var lastY = null;
+    for (var i = 0; i < candidates.length; i++) {
+      var y = tickY(candidates[i], peak, innerH, 0, true);
+      if (lastY !== null && Math.abs(lastY - y) < gap) continue;
+      kept.push(candidates[i]);
+      lastY = y;
+    }
+    var step = kept.length > 1 ? kept[1] - kept[0] : 1;
+    return { step: step, ticks: kept };
   }
 
   function testNumber(name) {
@@ -920,6 +1000,9 @@
     parseXml: parseXml,
     svgChart: svgChart,
     histogram: histogram,
+    histogramStats: histogramStats,
+    barFraction: barFraction,
+    histogramPointerValue: histogramPointerValue,
     numericSeries: numericSeries,
     collectTrend: collectTrend,
     collectPropertyChanges: collectPropertyChanges,
@@ -938,7 +1021,7 @@
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "01", revealed: {} };
+  var state = { status: "all", testNumbers: "01", revealed: {}, logScale: false };
   var view = { properties: {} };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -1498,6 +1581,28 @@
     applyFilter();
   }
 
+  function attachHistogramPointer(svg) {
+    var readout = svg.querySelector(".hist-pointer");
+    if (!readout) return;
+    var lo = parseFloat(svg.getAttribute("data-lo"));
+    var hi = parseFloat(svg.getAttribute("data-hi"));
+    var padLeft = parseFloat(svg.getAttribute("data-pad-left"));
+    var plotWidth = parseFloat(svg.getAttribute("data-plot-width"));
+    svg.addEventListener("mousemove", function (event) {
+      var rect = svg.getBoundingClientRect();
+      if (!(rect.width > 0)) return;
+      var viewWidth = 800;
+      var pointerX = (event.clientX - rect.left) * (viewWidth / rect.width);
+      var value = histogramPointerValue(pointerX, padLeft, plotWidth, lo, hi);
+      readout.textContent = formatNumber(value);
+      readout.setAttribute("x", String(pointerX));
+      readout.setAttribute("visibility", "visible");
+    });
+    svg.addEventListener("mouseleave", function () {
+      readout.setAttribute("visibility", "hidden");
+    });
+  }
+
   function drawHistograms(host, series) {
     host.innerHTML = "";
     var drawn = 0;
@@ -1510,7 +1615,9 @@
       title.textContent = series[i].name;
       var chart = document.createElement("div");
       chart.className = "chart";
-      chart.innerHTML = histogram(series[i].values, series[i].name);
+      chart.innerHTML = histogram(series[i].values, series[i].name, state.logScale ? "log" : "linear");
+      var svg = chart.querySelector("svg");
+      if (svg) attachHistogramPointer(svg);
       block.appendChild(title);
       block.appendChild(chart);
       host.appendChild(block);
@@ -1558,6 +1665,11 @@
     render();
   }
 
+  on(byId("y-scale"), "click", function () {
+    state.logScale = !state.logScale;
+    byId("y-scale").textContent = state.logScale ? "Linear y-axis" : "Log y-axis";
+    render();
+  });
   on(byId("run"), "change", function () {
     fillTypes();
     render();

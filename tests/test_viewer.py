@@ -524,6 +524,43 @@ def test_histograms_fit_the_x_axis_to_values_across_runs():
     assert "3.48" not in current
 
 
+def test_histogram_reports_stats_log_scale_and_pointer_x():
+    values = [92.5] * 80 + [92.6] * 20 + [172.578]
+    stats = _run_page_script("histogramStats", {"values": values})
+    assert stats["count"] == 101
+    assert stats["min"] == 92.5
+    assert stats["max"] == 172.578
+    assert abs(stats["average"] - (sum(values) / len(values))) < 1e-9
+    assert stats["stdev"] > 0
+    svg = _run_page_script("histogram", {"values": values, "title": "odf_seconds", "scale": "log"})
+    assert 'data-count="101"' in svg
+    assert "count 101" in svg
+    assert "min 92.5" in svg
+    assert "max 172.578" in svg
+    assert "stdev " in svg
+    assert "average " in svg
+    assert 'data-scale="log"' in svg
+    assert 'class="chart-label hist-pointer"' in svg
+    assert 'visibility="hidden"' in svg
+    assert _run_page_script("barFraction", {"count": 0, "peak": 80, "logScale": True}) == 0
+    one = _run_page_script("barFraction", {"count": 1, "peak": 80, "logScale": True})
+    assert one > 0.05
+    assert one < 1
+    assert _run_page_script(
+        "histogramPointerValue",
+        {"pointerX": 64, "padLeft": 64, "plotWidth": 700, "lo": 92.5, "hi": 172.578},
+    ) == 92.5
+    assert abs(
+        _run_page_script(
+            "histogramPointerValue",
+            {"pointerX": 764, "padLeft": 64, "plotWidth": 700, "lo": 92.5, "hi": 172.578},
+        )
+        - 172.578
+    ) < 1e-9
+    html = render_page()
+    assert 'id="y-scale"' in html
+
+
 def test_decimal_histogram_bins_at_a_tenth_and_spaces_y_labels():
     values = [95.093, 95.093, 95.21, 95.34]
     svg = _run_page_script("histogram", {"values": values, "title": "reachable_seconds"})
@@ -701,7 +738,10 @@ let result;
 if (process.argv[2] === "buildModel") result = context.JUnitViewer.buildModel(payload.files);
 else if (process.argv[2] === "parseXml") result = context.JUnitViewer.parseXml(payload.text);
 else if (process.argv[2] === "svgChart") result = context.JUnitViewer.svgChart(payload.points, payload.title);
-else if (process.argv[2] === "histogram") result = context.JUnitViewer.histogram(payload.values, payload.title);
+else if (process.argv[2] === "histogram") result = context.JUnitViewer.histogram(payload.values, payload.title, payload.scale);
+else if (process.argv[2] === "histogramStats") result = context.JUnitViewer.histogramStats(payload.values);
+else if (process.argv[2] === "barFraction") result = context.JUnitViewer.barFraction(payload.count, payload.peak, payload.logScale);
+else if (process.argv[2] === "histogramPointerValue") result = context.JUnitViewer.histogramPointerValue(payload.pointerX, payload.padLeft, payload.plotWidth, payload.lo, payload.hi);
 else if (process.argv[2] === "numericSeries") result = context.JUnitViewer.numericSeries(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "collectTrend") result = context.JUnitViewer.collectTrend(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "collectPropertyChanges") result = context.JUnitViewer.collectPropertyChanges(payload.runs, payload.kind, payload.value);
