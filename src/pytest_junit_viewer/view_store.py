@@ -53,8 +53,43 @@ def load_view(path: Path | None = None) -> dict[str, dict[str, str]]:
 
 
 def save_view(payload: object, path: Path | None = None) -> dict[str, dict[str, str]]:
+    """Merge explicit shown/hidden updates into the existing file.
+
+    Keys omitted from ``payload`` stay as they were. Install, upgrade, and
+    starting the viewer do not call this.
+    """
     target = view_path() if path is None else Path(path)
-    cleaned = normalize_view(payload)
+    existing = load_view(target)
+    incoming = normalize_view(payload)
+    merged = dict(existing["properties"])
+    merged.update(incoming["properties"])
+    return _write_view(target, merged)
+
+
+def merge_defaults(defaults: dict[str, str], path: Path | None = None) -> dict[str, dict[str, str]]:
+    """Add property keys that are not in the file yet.
+
+    A saved shown or hidden choice is never replaced by a default. If nothing
+    new is added, the file bytes are left untouched.
+    """
+    target = view_path() if path is None else Path(path)
+    existing = load_view(target)
+    merged = dict(existing["properties"])
+    changed = False
+    for name, visibility in defaults.items():
+        if not isinstance(name, str) or not name.strip() or name in merged:
+            continue
+        if visibility not in VISIBILITY:
+            continue
+        merged[name] = visibility
+        changed = True
+    if not changed:
+        return {"properties": merged}
+    return _write_view(target, merged)
+
+
+def _write_view(target: Path, properties: dict[str, str]) -> dict[str, dict[str, str]]:
+    cleaned = {"properties": properties}
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(cleaned, indent=2) + "\n", encoding="utf-8")
     return cleaned

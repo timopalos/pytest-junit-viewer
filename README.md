@@ -49,7 +49,7 @@ Pick a run. The classname list contains only testcase classnames on that run. Hi
 
 The shown or hidden setting is saved in a file under your user profile, not in the package directory and not in browser storage. The file records the setting for each property. It does not store property values. On Windows the path is `%USERPROFILE%\.pytest-junit-viewer\view.json`. On other systems it is the same path under the home directory.
 
-`pytest-junit-viewer` writes the page and starts the local writer that saves the view file. You do not run a second command. Show and Hide then update `%USERPROFILE%\.pytest-junit-viewer\view.json` (the same path under the home directory on other systems). Reinstalling the package does not delete that file.
+`pytest-junit-viewer` writes the page and starts the local writer that saves the view file. You do not run a second command. Show and Hide then update `%USERPROFILE%\.pytest-junit-viewer\view.json` (the same path under the home directory on other systems). Installing or upgrading the package does not create or overwrite that file. Starting the command only prints the path and reads the file; it does not replace saved shown or hidden choices. A later save adds new property names and keeps every choice already stored. Reinstalling the package does not delete that file.
 
 The selected run also lists passed, failed, errors, skipped, total, and duration, with a status filter, each test's message, its property names and values, and captured output. Points outside the limits are marked on the chart.
 

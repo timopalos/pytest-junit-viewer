@@ -234,6 +234,45 @@ def test_default_test_list_is_run_01_and_number_queries_combine_with_status():
     assert 'id="show-all-tests"' in html
 
 
+def test_upgrade_and_startup_keep_saved_view_choices(tmp_path: Path):
+    import socket
+    from urllib.request import urlopen
+
+    from pytest_junit_viewer.helper import ensure_view_writer
+    from pytest_junit_viewer.view_store import load_view, merge_defaults, save_view
+
+    target = tmp_path / "view.json"
+    original = (
+        '{\n  "properties": {\n    "requirement": "shown",\n    "component": "hidden"\n  }\n}\n'
+    )
+    target.write_text(original, encoding="utf-8")
+    before = target.read_bytes()
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    process = ensure_view_writer(port=port, path=target)
+    assert process is not None
+    try:
+        with urlopen(f"http://127.0.0.1:{port}/view") as response:
+            loaded = json.load(response)
+        assert loaded["properties"]["requirement"] == "shown"
+        assert loaded["properties"]["component"] == "hidden"
+        assert target.read_bytes() == before
+    finally:
+        process.terminate()
+        process.wait(timeout=5)
+    save_view({"properties": {"odf_seconds": "shown"}}, target)
+    kept = load_view(target)
+    assert kept["properties"]["requirement"] == "shown"
+    assert kept["properties"]["component"] == "hidden"
+    assert kept["properties"]["odf_seconds"] == "shown"
+    merge_defaults({"requirement": "hidden", "gbup.hostname": "hidden"}, target)
+    merged = load_view(target)
+    assert merged["properties"]["requirement"] == "shown"
+    assert merged["properties"]["gbup.hostname"] == "hidden"
+
+
 def test_opening_the_page_starts_the_writer_and_saves_the_view(tmp_path: Path):
     import socket
     from urllib.request import Request, urlopen
@@ -668,7 +707,9 @@ def test_view_file_stores_shown_or_hidden_not_property_values(tmp_path: Path):
         )
         with urlopen(request) as response:
             posted = json.load(response)
-        assert posted == {"properties": {"BUILD_ID": "hidden", "requirement": "shown"}}
+        assert posted["properties"]["BUILD_ID"] == "hidden"
+        assert posted["properties"]["requirement"] == "shown"
+        assert posted["properties"]["component"] == "shown"
         assert "REQ-22" not in target.read_text(encoding="utf-8")
         with urlopen(f"http://{host}:{port}/view") as response:
             assert json.load(response) == posted

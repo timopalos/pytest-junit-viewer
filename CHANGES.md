@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.17
+
+Installing, upgrading, or running `pytest-junit-viewer` does not overwrite `view.json`.
+
+- The package does not ship that file. The command prints `%USERPROFILE%\.pytest-junit-viewer\view.json` and starts the writer. Neither step creates or rewrites an existing file.
+- A save merges into the file. Keys you do not send stay as they were. `merge_defaults` adds only missing names and does not replace a saved `shown` or `hidden` choice.
+
+### Verification
+
+- `python -m pytest`: 27 passed. It writes `requirement: shown` and `component: hidden`, starts the writer, checks the bytes are unchanged after a read, then adds `odf_seconds: shown` and a default `gbup.hostname: hidden` without flipping `requirement`.
+
 ## 0.2.16
 
 Suite properties are listed under the summary cards for the selected run.
