@@ -191,6 +191,29 @@ def test_default_test_list_is_run_01_and_number_queries_combine_with_status():
     assert 'id="show-all-tests"' in html
 
 
+def test_property_list_is_names_with_show_hide_and_starts_hidden():
+    assert _run_page_script("propertyShown", {"view": {"properties": {}}, "name": "requirement"}) is False
+    assert _run_page_script(
+        "propertyShown",
+        {"view": {"properties": {"requirement": "shown"}}, "name": "requirement"},
+    ) is True
+    assert _run_page_script(
+        "propertyShown",
+        {"view": {"properties": {"requirement": "hidden"}}, "name": "requirement"},
+    ) is False
+    model = _run_page_script("buildModel", {"files": _evidence_files()})
+    names = _run_page_script(
+        "propertyNames",
+        {"runs": model["runs"], "kind": "classname", "value": "bench.power"},
+    )
+    assert "measured" in names
+    assert "2026-01-10" not in names
+    assert all(isinstance(name, str) for name in names)
+    html = render_page()
+    assert "Every property starts hidden" in html
+    assert "Across runs" not in html.split("Properties")[1][:400]
+
+
 def test_summary_cards_share_one_wrapping_row():
     html = render_page()
     assert ".summary, .stats" in html
@@ -536,6 +559,8 @@ else if (process.argv[2] === "collectTrend") result = context.JUnitViewer.collec
 else if (process.argv[2] === "collectPropertyChanges") result = context.JUnitViewer.collectPropertyChanges(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "classnamesOnRun") result = context.JUnitViewer.classnamesOnRun(payload.run);
 else if (process.argv[2] === "normalizeView") result = context.JUnitViewer.normalizeView(payload.view);
+else if (process.argv[2] === "propertyShown") result = context.JUnitViewer.propertyShown(payload.view, payload.name);
+else if (process.argv[2] === "propertyNames") result = context.JUnitViewer.propertyNames(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "testNumber") result = context.JUnitViewer.testNumber(payload.name);
 else if (process.argv[2] === "parseTestSelection") result = context.JUnitViewer.parseTestSelection(payload.text);
 else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVisible(payload.name, payload.status, payload.statusFilter, payload.selection);

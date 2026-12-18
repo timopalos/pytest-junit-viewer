@@ -198,6 +198,20 @@ table.props th, table.changes th {
   color: var(--muted);
   font-weight: 600;
 }
+ul.property-toggles { list-style: none; padding: 0; margin: 0; }
+ul.property-toggles li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  padding: 8px 12px;
+  margin: 0 0 8px;
+}
 table.changes tr.changed td {
   background: rgba(255, 176, 32, 0.16);
 }

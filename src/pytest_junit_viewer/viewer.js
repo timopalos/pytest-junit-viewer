@@ -827,6 +827,25 @@
     return names;
   }
 
+  function propertyShown(settings, name) {
+    var props = settings && settings.properties;
+    return !!(props && props[name] === "shown");
+  }
+
+  function propertyNames(runs, kind, value) {
+    var report = collectPropertyChanges(runs, kind, value);
+    var names = [];
+    var seen = {};
+    var rows = report.rows || [];
+    for (var i = 0; i < rows.length; i++) {
+      var name = rows[i].name;
+      if (!name || seen[name]) continue;
+      seen[name] = true;
+      names.push(name);
+    }
+    return names;
+  }
+
   function normalizeView(payload) {
     var properties = {};
     var source = payload && payload.properties;
@@ -848,6 +867,8 @@
     collectTrend: collectTrend,
     collectPropertyChanges: collectPropertyChanges,
     classnamesOnRun: classnamesOnRun,
+    propertyShown: propertyShown,
+    propertyNames: propertyNames,
     testNumber: testNumber,
     parseTestSelection: parseTestSelection,
     testVisible: testVisible,
@@ -943,7 +964,7 @@
   }
 
   function isHidden(name) {
-    return view.properties[name] === "hidden";
+    return !propertyShown(view, name);
   }
 
   function setVisibility(name, visibility) {
@@ -1290,7 +1311,7 @@
     if (!visible.length) {
       var empty = document.createElement("p");
       empty.className = "sub";
-      empty.textContent = properties.length ? "Properties are hidden. Unhide them below the comparison." : "No JUnit properties.";
+      empty.textContent = properties.length ? "Properties are hidden. Show them in the property list." : "No JUnit properties.";
       wrap.appendChild(empty);
       return wrap;
     }
@@ -1333,79 +1354,32 @@
     var host = byId("property-changes");
     host.innerHTML = "";
     if (!kind) {
-      host.textContent = "Choose a test type to compare property values.";
+      host.textContent = "Choose a classname to list its properties.";
       return;
     }
-    var report = collectPropertyChanges(runs, kind, value);
-    if (!report.runs.length || !report.rows.length) {
-      host.textContent = "No JUnit properties for this test type.";
-      return;
-    }
-    var table = document.createElement("table");
-    table.className = "changes";
-    var head = document.createElement("tr");
-    var propertyHead = document.createElement("th");
-    propertyHead.textContent = "Property";
-    head.appendChild(propertyHead);
-    for (var i = 0; i < report.runs.length; i++) {
-      var runHead = document.createElement("th");
-      runHead.textContent = report.runs[i];
-      head.appendChild(runHead);
-    }
-    var changeHead = document.createElement("th");
-    changeHead.textContent = "Across runs";
-    head.appendChild(changeHead);
-    appendCell(head, "th", "");
-    table.appendChild(head);
-    var hidden = [];
-    for (var r = 0; r < report.rows.length; r++) {
-      if (isHidden(report.rows[r].name)) {
-        if (hidden.indexOf(report.rows[r].name) < 0) hidden.push(report.rows[r].name);
-        continue;
-      }
-      var row = document.createElement("tr");
-      if (report.rows[r].changed) row.className = "changed";
-      appendCell(row, "td", (report.rows[r].scope === "suite" ? "suite " : "") + report.rows[r].name);
-      for (var c = 0; c < report.rows[r].values.length; c++) {
-        appendCell(row, "td", report.rows[r].values[c] || "—");
-      }
-      appendCell(row, "td", report.rows[r].changed ? "Changes" : "Same");
-      row.appendChild(visibilityButton(report.rows[r].name, "hidden", "Hide"));
-      table.appendChild(row);
-    }
-    host.appendChild(table);
-    host.appendChild(hiddenProperties(hidden));
-  }
-
-  function hiddenProperties(names) {
-    var wrap = document.createElement("div");
-    var title = document.createElement("p");
-    var strong = document.createElement("b");
-    strong.textContent = "Hidden properties";
-    title.appendChild(strong);
-    wrap.appendChild(title);
+    var names = propertyNames(runs, kind, value);
     if (!names.length) {
-      var empty = document.createElement("p");
-      empty.className = "sub";
-      empty.textContent = "None. Every property name and value is shown.";
-      wrap.appendChild(empty);
-      return wrap;
+      host.textContent = "No JUnit properties for this classname.";
+      return;
     }
     var list = document.createElement("ul");
+    list.className = "property-toggles";
     for (var i = 0; i < names.length; i++) {
       var item = document.createElement("li");
-      item.textContent = names[i] + " ";
+      var label = document.createElement("span");
+      label.textContent = names[i];
+      item.appendChild(label);
+      var shown = !isHidden(names[i]);
       var button = document.createElement("button");
       button.type = "button";
-      button.textContent = "Unhide";
-      (function (name) {
-        button.addEventListener("click", function () { setVisibility(name, "shown"); });
-      })(names[i]);
+      button.textContent = shown ? "Hide" : "Show";
+      (function (name, next) {
+        button.addEventListener("click", function () { setVisibility(name, next); });
+      })(names[i], shown ? "hidden" : "shown");
       item.appendChild(button);
       list.appendChild(item);
     }
-    wrap.appendChild(list);
-    return wrap;
+    host.appendChild(list);
   }
 
   function applyFilter() {

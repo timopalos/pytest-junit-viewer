@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.8
+
+The property section is a show/hide list, and properties start hidden.
+
+- The section no longer lays property values out with one column per run.
+- Each property name has Show or Hide. That choice still controls the histograms and the property values under each test.
+- A property is hidden until the saved view says `shown`. The view file still stores only `shown` or `hidden` for each name, under the user profile, and it does not store property values.
+
+### Verification
+
+- `python -m pytest`: 20 passed. An empty view hides `requirement`, `shown` reveals it, and the name list for `bench.power` does not include run labels.
+
 ## 0.2.7
 
 The Tests list starts on test 01 and can be narrowed by number.

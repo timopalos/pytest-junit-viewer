@@ -53,8 +53,8 @@ def render_page() -> str:
 <p id="trend-caption" class="sub"></p>
 <div id="stats" class="summary"></div>
 <div id="trend" class="chart"></div>
-<h2>Properties across runs</h2>
-<p class="sub">Each JUnit property on the selected test type, and whether its value changes between runs. Suite properties from those runs are included.</p>
+<h2>Properties</h2>
+<p class="sub">Property names for the selected classname. Show or Hide decides whether that property appears in the histograms and under each test. Every property starts hidden. The choice is saved as shown or hidden, without the property values.</p>
 <div id="property-changes"></div>
 <h2>This run</h2>
 <div id="run-charts"></div>
