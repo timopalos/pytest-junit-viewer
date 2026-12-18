@@ -294,6 +294,31 @@ def test_property_list_is_names_with_show_hide_and_starts_hidden():
     assert "Across runs" not in html.split("Properties")[1][:400]
 
 
+def test_one_card_can_show_properties_while_others_stay_hidden():
+    props = [
+        {"name": "requirement", "value": "REQ-15"},
+        {"name": "component", "value": "billing"},
+    ]
+    hidden = {"properties": {}}
+    assert _run_page_script(
+        "visibleCardProperties",
+        {"properties": props, "view": hidden, "reveal": False},
+    ) == []
+    shown = _run_page_script(
+        "visibleCardProperties",
+        {"properties": props, "view": hidden, "reveal": True},
+    )
+    assert shown == props
+    other = _run_page_script(
+        "visibleCardProperties",
+        {"properties": props, "view": hidden, "reveal": False},
+    )
+    assert other == []
+    html = render_page()
+    assert "Show properties" in html
+    assert "Hide properties" in html
+
+
 def test_summary_cards_share_one_wrapping_row():
     html = render_page()
     assert ".summary, .stats" in html
@@ -661,6 +686,7 @@ else if (process.argv[2] === "classnamesOnRun") result = context.JUnitViewer.cla
 else if (process.argv[2] === "normalizeView") result = context.JUnitViewer.normalizeView(payload.view);
 else if (process.argv[2] === "propertyShown") result = context.JUnitViewer.propertyShown(payload.view, payload.name);
 else if (process.argv[2] === "propertyNames") result = context.JUnitViewer.propertyNames(payload.runs, payload.kind, payload.value);
+else if (process.argv[2] === "visibleCardProperties") result = context.JUnitViewer.visibleCardProperties(payload.properties, payload.view, payload.reveal);
 else if (process.argv[2] === "testNumber") result = context.JUnitViewer.testNumber(payload.name);
 else if (process.argv[2] === "parseTestSelection") result = context.JUnitViewer.parseTestSelection(payload.text);
 else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVisible(payload.name, payload.status, payload.statusFilter, payload.selection);

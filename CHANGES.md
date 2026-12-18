@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.12
+
+Each test card can show its properties without changing the hide list.
+
+- **Show properties** on a card lists that card’s property names and values even when those properties are hidden in the Properties list.
+- **Hide properties** turns that bypass off. Other cards stay hidden. The saved view file is unchanged.
+
+### Verification
+
+- `python -m pytest`: 23 passed. Revealing one card returns `requirement` and `component`, and the other card stays empty while the view is still hidden.
+
 ## 0.2.11
 
 Histograms separate decimal clusters, and the y-axis labels no longer pile up.

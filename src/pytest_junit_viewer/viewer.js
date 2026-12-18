@@ -867,6 +867,15 @@
     return names;
   }
 
+  function visibleCardProperties(properties, settings, reveal) {
+    var shown = [];
+    var list = properties || [];
+    for (var i = 0; i < list.length; i++) {
+      if (reveal || propertyShown(settings, list[i].name)) shown.push(list[i]);
+    }
+    return shown;
+  }
+
   function propertyShown(settings, name) {
     var props = settings && settings.properties;
     return !!(props && props[name] === "shown");
@@ -908,6 +917,7 @@
     collectPropertyChanges: collectPropertyChanges,
     classnamesOnRun: classnamesOnRun,
     propertyShown: propertyShown,
+    visibleCardProperties: visibleCardProperties,
     propertyNames: propertyNames,
     testNumber: testNumber,
     parseTestSelection: parseTestSelection,
@@ -918,7 +928,7 @@
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "01" };
+  var state = { status: "all", testNumbers: "01", revealed: {} };
   var view = { properties: {} };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -1296,7 +1306,11 @@
     parent.appendChild(pre);
   }
 
-  function testArticle(test) {
+  function cardKey(test, index) {
+    return String(index) + "\u0000" + (test.classname || "") + "\u0000" + (test.name || "");
+  }
+
+  function testArticle(test, index) {
     var article = document.createElement("article");
     article.className = "test";
     article.setAttribute("data-status", test.status || "");
@@ -1311,7 +1325,19 @@
     if (test.file) bits.push(test.line ? test.file + ":" + test.line : test.file);
     meta.textContent = bits.join(" · ");
     article.appendChild(meta);
-    article.appendChild(propertyTable(test.properties || [], "JUnit properties"));
+    var reveal = !!state.revealed[cardKey(test, index)];
+    var toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "show-card-properties";
+    toggle.textContent = reveal ? "Hide properties" : "Show properties";
+    toggle.addEventListener("click", function () {
+      var key = cardKey(test, index);
+      state.revealed[key] = !state.revealed[key];
+      if (!state.revealed[key]) delete state.revealed[key];
+      renderTests(state.currentRun);
+    });
+    article.appendChild(toggle);
+    article.appendChild(propertyTable(test.properties || [], "JUnit properties", reveal));
     if (test.measured !== null || test.target !== null || test.minimum !== null || test.maximum !== null) {
       var row = document.createElement("p");
       row.className = "measure";
@@ -1337,21 +1363,19 @@
     return article;
   }
 
-  function propertyTable(properties, caption) {
+  function propertyTable(properties, caption, reveal) {
     var wrap = document.createElement("div");
+    wrap.className = "card-properties";
     var title = document.createElement("p");
     var strong = document.createElement("b");
     strong.textContent = caption;
     title.appendChild(strong);
     wrap.appendChild(title);
-    var visible = [];
-    for (var i = 0; i < properties.length; i++) {
-      if (!isHidden(properties[i].name)) visible.push(properties[i]);
-    }
+    var visible = visibleCardProperties(properties, view, !!reveal);
     if (!visible.length) {
       var empty = document.createElement("p");
       empty.className = "sub";
-      empty.textContent = properties.length ? "Properties are hidden. Show them in the property list." : "No JUnit properties.";
+      empty.textContent = properties.length ? "Properties are hidden for this card." : "No JUnit properties.";
       wrap.appendChild(empty);
       return wrap;
     }
@@ -1456,7 +1480,8 @@
       host.textContent = "This run has no test cases.";
       return;
     }
-    for (var i = 0; i < tests.length; i++) host.appendChild(testArticle(tests[i]));
+    state.currentRun = run;
+    for (var i = 0; i < tests.length; i++) host.appendChild(testArticle(tests[i], i));
     applyFilter();
   }
 
