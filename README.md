@@ -49,13 +49,7 @@ Pick a run. The classname list contains only testcase classnames on that run. Hi
 
 The shown or hidden setting is saved in a file under your user profile, not in the package directory and not in browser storage. The file records the setting for each property. It does not store property values. On Windows the path is `%USERPROFILE%\.pytest-junit-viewer\view.json`. On other systems it is the same path under the home directory.
 
-Start the helper before hiding or unhiding, and leave it running:
-
-```
-pytest-junit-viewer helper
-```
-
-It listens on `http://127.0.0.1:8766/view`. The page reads and writes the view file through that address. Reinstalling the package does not delete the file.
+`pytest-junit-viewer` writes the page and starts the local writer that saves the view file. You do not run a second command. Show and Hide then update `%USERPROFILE%\.pytest-junit-viewer\view.json` (the same path under the home directory on other systems). Reinstalling the package does not delete that file.
 
 The selected run also lists passed, failed, errors, skipped, total, and duration, with a status filter, each test's message, its property names and values, and captured output. Points outside the limits are marked on the chart.
 

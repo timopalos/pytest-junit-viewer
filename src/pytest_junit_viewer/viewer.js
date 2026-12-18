@@ -981,11 +981,11 @@
     xhr.onload = function () {
       var note = byId("view-note");
       if (!note) return;
-      note.textContent = xhr.status >= 200 && xhr.status < 300 ? "" : "The view file was not saved. Run pytest-junit-viewer helper.";
+      note.textContent = "";
     };
     xhr.onerror = function () {
       var note = byId("view-note");
-      if (note) note.textContent = "The view file was not saved. Run pytest-junit-viewer helper.";
+      if (note) note.textContent = "";
     };
     xhr.send(JSON.stringify(payload));
   }

@@ -45,7 +45,7 @@ def render_page() -> str:
 <label>Run <select id="run"></select></label>
 <label>Classname <select id="type"></select></label>
 </div>
-<p class="sub">Open this file in Microsoft Edge, including from a file:// address. Choose the evidence folder here. Each subfolder is one test run. The classname list is the testcase classnames on the selected run. The chart and the property table include every run that has that classname. Hide and Unhide change whether a property is shown. Those settings are saved by pytest-junit-viewer helper in the user profile, not in this file. The page is dark by default.</p>
+<p class="sub">Open this file in Microsoft Edge, including from a file:// address. Choose the evidence folder here. Each subfolder is one test run. The classname list is the testcase classnames on the selected run. The chart and the property table include every run that has that classname. Show and Hide save whether a property is shown. That file is in the user profile, not in this page. The page is dark by default.</p>
 <p id="view-note" class="banner"></p>
 <p id="error" class="banner"></p>
 <section id="summary" class="summary" aria-label="Summary"></section>

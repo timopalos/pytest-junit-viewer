@@ -191,6 +191,43 @@ def test_default_test_list_is_run_01_and_number_queries_combine_with_status():
     assert 'id="show-all-tests"' in html
 
 
+def test_opening_the_page_starts_the_writer_and_saves_the_view(tmp_path: Path):
+    import socket
+    from urllib.request import Request, urlopen
+
+    from pytest_junit_viewer.helper import ensure_view_writer
+
+    html = render_page()
+    assert "Run pytest-junit-viewer helper" not in html
+    assert "view file was not saved" not in html
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    view_file = tmp_path / "view.json"
+    process = ensure_view_writer(port=port, path=view_file)
+    assert process is not None
+    try:
+        body = json.dumps(
+            {"properties": {"requirement": "hidden", "component": "shown"}, "values": {"requirement": "REQ-15"}}
+        ).encode("utf-8")
+        request = Request(
+            f"http://127.0.0.1:{port}/view",
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request) as response:
+            saved = json.load(response)
+        assert saved == {"properties": {"requirement": "hidden", "component": "shown"}}
+        text = view_file.read_text(encoding="utf-8")
+        assert "REQ-15" not in text
+        assert "hidden" in text
+    finally:
+        process.terminate()
+        process.wait(timeout=5)
+
+
 def test_property_list_is_names_with_show_hide_and_starts_hidden():
     assert _run_page_script("propertyShown", {"view": {"properties": {}}, "name": "requirement"}) is False
     assert _run_page_script(

@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.9
+
+Showing or hiding a property saves the view file without a second command.
+
+- `pytest-junit-viewer` starts the local writer when it writes or opens the page. The page no longer says to run `pytest-junit-viewer helper`.
+- The writer still stores only `shown` or `hidden` in `%USERPROFILE%\.pytest-junit-viewer\view.json`.
+
+### Verification
+
+- `python -m pytest`: 21 passed. The page does not mention a helper command, and the writer started with the page saves `requirement: hidden` without storing `REQ-15`.
+
 ## 0.2.8
 
 The property section is a show/hide list, and properties start hidden.

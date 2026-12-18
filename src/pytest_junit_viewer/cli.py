@@ -57,9 +57,15 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     resolved = output.resolve()
     sys.stdout.write(str(resolved) + "\n")
+    from pytest_junit_viewer.helper import ensure_view_writer
     from pytest_junit_viewer.view_store import view_path
 
     sys.stdout.write(str(view_path()) + "\n")
+    try:
+        ensure_view_writer()
+    except (OSError, RuntimeError) as exc:
+        sys.stderr.write(str(exc) + "\n")
+        return 1
     if namespace.open:
         open_in_browser(resolved.as_uri())
     return 0

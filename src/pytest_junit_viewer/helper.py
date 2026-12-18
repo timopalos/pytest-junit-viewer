@@ -23,6 +23,57 @@ class ReusableServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
 
+def _accepts(url: str) -> bool:
+    from urllib.request import urlopen
+
+    try:
+        with urlopen(url, timeout=0.3) as response:
+            return response.status == 200
+    except (OSError, ValueError):
+        return False
+
+
+def ensure_view_writer(
+    port: int = HELPER_PORT,
+    path: Path | None = None,
+) -> subprocess.Popen[bytes] | None:
+    """Start the loopback writer if it is not already running.
+
+    Called when the HTML page is written or opened, so showing or hiding a
+    property can save the view file without a second command. Returns the
+    new process, or None when a writer is already accepting connections.
+    """
+    import subprocess
+    import sys
+    import time
+
+    url = f"http://{HELPER_HOST}:{port}/view"
+    if _accepts(url):
+        return None
+    command = [sys.executable, "-m", "pytest_junit_viewer.helper", "--port", str(port)]
+    if path is not None:
+        command.extend(["--view-file", str(path)])
+    import os
+
+    env = os.environ.copy()
+    source = str(Path(__file__).resolve().parents[1])
+    env["PYTHONPATH"] = source + os.pathsep + env.get("PYTHONPATH", "")
+    process = subprocess.Popen(
+        command,
+        start_new_session=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=env,
+    )
+    for _ in range(50):
+        if _accepts(url):
+            return process
+        time.sleep(0.05)
+    process.terminate()
+    raise RuntimeError("The view writer did not start.")
+
+
 def start_helper(
     host: str = HELPER_HOST,
     port: int = HELPER_PORT,
