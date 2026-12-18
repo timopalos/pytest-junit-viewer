@@ -476,6 +476,26 @@ def test_histograms_fit_the_x_axis_to_values_across_runs():
     assert "3.48" not in current
 
 
+def test_decimal_histogram_bins_at_a_tenth_and_spaces_y_labels():
+    values = [95.093, 95.093, 95.21, 95.34]
+    svg = _run_page_script("histogram", {"values": values, "title": "reachable_seconds"})
+    assert 'data-min="95.093"' in svg
+    assert 'data-max="95.34"' in svg
+    assert 'data-bin="0.1"' in svg
+    assert svg.count('class="bar"') >= 3
+    crowded = [95.093] * 40 + [95.4] * 15
+    busy = _run_page_script("histogram", {"values": crowded, "title": "reachable_seconds"})
+    step = int(busy.split('data-y-step="', 1)[1].split('"', 1)[0])
+    assert step > 1
+    texts = []
+    for chunk in busy.split('class="chart-label y-tick"')[1:]:
+        texts.append(int(chunk.split(">", 1)[1].split("<", 1)[0]))
+    assert texts[0] == 0
+    assert 1 < len(texts) < 40
+    for index in range(1, len(texts)):
+        assert texts[index] - texts[index - 1] >= step
+
+
 def test_page_build_is_the_installed_package_not_a_junit_property():
     from pytest_junit_viewer import __version__
     from pytest_junit_viewer.build_info import installed_build

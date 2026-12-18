@@ -714,17 +714,20 @@
     var bins = histogramCounts(nums, lo, hi);
     var peak = 1;
     for (var b = 0; b < bins.length; b++) if (bins[b].count > peak) peak = bins[b].count;
-    var innerW = width - padL - padR;
     var innerH = height - padT - padB;
+    var yAxis = countTicks(peak, innerH);
+    padL = Math.max(padL, 16 + 8 * String(peak).length);
+    var innerW = width - padL - padR;
     var parts = [
       '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + label + '" data-min="' +
-        escapeHtml(formatNumber(lo)) + '" data-max="' + escapeHtml(formatNumber(hi)) + '">',
+        escapeHtml(formatNumber(lo)) + '" data-max="' + escapeHtml(formatNumber(hi)) + '" data-bin="' +
+        escapeHtml(String(bins.bin)) + '" data-y-step="' + yAxis.step + '">',
       "<title>" + label + "</title>"
     ];
-    for (var tick = 0; tick <= peak; tick++) {
-      var gy = padT + innerH - (innerH * tick / peak);
+    for (var tick = 0; tick < yAxis.ticks.length; tick++) {
+      var gy = padT + innerH - (innerH * yAxis.ticks[tick] / peak);
       parts.push('<line class="grid" x1="' + padL + '" y1="' + num(gy) + '" x2="' + (width - padR) + '" y2="' + num(gy) + '"/>');
-      parts.push('<text class="chart-label" x="' + (padL - 8) + '" y="' + num(gy + 4) + '" text-anchor="end">' + tick + "</text>");
+      parts.push('<text class="chart-label y-tick" x="' + (padL - 8) + '" y="' + num(gy + 4) + '" text-anchor="end">' + yAxis.ticks[tick] + "</text>");
     }
     var slot = innerW / bins.length;
     for (var bar = 0; bar < bins.length; bar++) {
@@ -740,24 +743,61 @@
     return parts.join("");
   }
 
+  function valuesAreWhole(values) {
+    for (var i = 0; i < values.length; i++) {
+      if (Math.abs(values[i] - Math.round(values[i])) > 1e-9) return false;
+    }
+    return true;
+  }
+
   function histogramCounts(values, lo, hi) {
+    var bin = 1;
     var binCount = 1;
-    if (hi > lo) binCount = Math.max(1, Math.min(12, Math.ceil(Math.sqrt(values.length))));
-    var width = hi > lo ? (hi - lo) / binCount : 1;
+    if (hi > lo && !valuesAreWhole(values)) {
+      bin = 0.1;
+      binCount = Math.max(1, Math.ceil((hi - lo) / bin - 1e-9));
+    } else if (hi > lo) {
+      binCount = Math.max(1, Math.min(12, Math.ceil(Math.sqrt(values.length))));
+      bin = (hi - lo) / binCount;
+    }
     var bins = [];
     for (var i = 0; i < binCount; i++) {
-      bins.push({ lo: lo + width * i, hi: i === binCount - 1 ? hi : lo + width * (i + 1), count: 0 });
+      var start = lo + bin * i;
+      var end = i === binCount - 1 ? hi : lo + bin * (i + 1);
+      bins.push({ lo: start, hi: end, count: 0 });
     }
     for (var v = 0; v < values.length; v++) {
       var index = 0;
       if (hi > lo) {
-        index = Math.floor((values[v] - lo) / width);
+        index = Math.floor((values[v] - lo) / bin + 1e-9);
         if (index >= binCount) index = binCount - 1;
         if (index < 0) index = 0;
       }
       bins[index].count += 1;
     }
+    bins.bin = bin;
     return bins;
+  }
+
+  function countTicks(peak, innerH) {
+    var gap = 18;
+    var maxLabels = Math.max(2, Math.floor(innerH / gap));
+    var step = 1;
+    if (peak > maxLabels - 1) {
+      var raw = peak / (maxLabels - 1);
+      var magnitude = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+      var residual = raw / magnitude;
+      var nice = residual <= 1 ? 1 : residual <= 2 ? 2 : residual <= 5 ? 5 : 10;
+      step = Math.max(1, nice * magnitude);
+    }
+    var ticks = [];
+    for (var value = 0; value <= peak; value += step) ticks.push(value);
+    var last = ticks[ticks.length - 1];
+    if (last !== peak) {
+      var pixelGap = innerH * (peak - last) / peak;
+      if (pixelGap >= gap) ticks.push(peak);
+    }
+    return { step: step, ticks: ticks };
   }
 
   function testNumber(name) {

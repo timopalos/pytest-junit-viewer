@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.11
+
+Histograms separate decimal clusters, and the y-axis labels no longer pile up.
+
+- Values that are not whole numbers use bins of 0.1, so 95.093 and 95.21 are different bars. The x-axis still starts at the smallest plotted value and ends at the largest.
+- Y-axis ticks use a step that fits the bar height. Large counts are not labeled at every integer.
+
+### Verification
+
+- `python -m pytest`: 22 passed. Values including 95.093 use a 0.1 bin, and the y-step is greater than 1 when the tallest bar is 40.
+
 ## 0.2.10
 
 Test numbers match `run-01` inside brackets, not only at the end of the name.
