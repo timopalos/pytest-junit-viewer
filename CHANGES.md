@@ -1,5 +1,15 @@
 # Changes
 
+## 0.2.13
+
+The Show properties / Hide properties button sits in the top right of each test card.
+
+- The title stays on the left and the button stays on the right of that row. The toggle behavior is unchanged.
+
+### Verification
+
+- `python -m pytest`: 23 passed. The card header places the button with space between the title and the control.
+
 ## 0.2.12
 
 Each test card can show its properties without changing the hide list.

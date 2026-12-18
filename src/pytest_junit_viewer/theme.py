@@ -125,6 +125,14 @@ button:focus, select:focus, input:focus, .button:focus {
   padding: 14px 16px;
   margin: 0 0 12px;
 }
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.card-head h3 { flex: 1 1 auto; margin: 0 0 8px; }
+.show-card-properties { flex: 0 0 auto; margin: 0; }
 article.test[data-status="passed"] { border-left-color: var(--passed); }
 article.test[data-status="failed"] { border-left-color: var(--failed); }
 article.test[data-status="error"] { border-left-color: var(--error); }

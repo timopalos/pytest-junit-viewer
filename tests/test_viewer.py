@@ -317,6 +317,8 @@ def test_one_card_can_show_properties_while_others_stay_hidden():
     html = render_page()
     assert "Show properties" in html
     assert "Hide properties" in html
+    assert ".card-head" in html
+    assert "justify-content: space-between" in html
 
 
 def test_summary_cards_share_one_wrapping_row():

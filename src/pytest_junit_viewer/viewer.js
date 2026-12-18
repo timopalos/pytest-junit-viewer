@@ -1315,17 +1315,11 @@
     article.className = "test";
     article.setAttribute("data-status", test.status || "");
     article.setAttribute("data-name", test.name || "");
+    var reveal = !!state.revealed[cardKey(test, index)];
+    var head = document.createElement("div");
+    head.className = "card-head";
     var heading = document.createElement("h3");
     heading.textContent = test.name || "(unnamed)";
-    article.appendChild(heading);
-    var meta = document.createElement("p");
-    meta.className = "meta";
-    var status = test.status || "";
-    var bits = [status.charAt(0).toUpperCase() + status.slice(1), test.classname || "no classname", formatDuration(test.time || 0)];
-    if (test.file) bits.push(test.line ? test.file + ":" + test.line : test.file);
-    meta.textContent = bits.join(" · ");
-    article.appendChild(meta);
-    var reveal = !!state.revealed[cardKey(test, index)];
     var toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "show-card-properties";
@@ -1336,7 +1330,16 @@
       if (!state.revealed[key]) delete state.revealed[key];
       renderTests(state.currentRun);
     });
-    article.appendChild(toggle);
+    head.appendChild(heading);
+    head.appendChild(toggle);
+    article.appendChild(head);
+    var meta = document.createElement("p");
+    meta.className = "meta";
+    var status = test.status || "";
+    var bits = [status.charAt(0).toUpperCase() + status.slice(1), test.classname || "no classname", formatDuration(test.time || 0)];
+    if (test.file) bits.push(test.line ? test.file + ":" + test.line : test.file);
+    meta.textContent = bits.join(" · ");
+    article.appendChild(meta);
     article.appendChild(propertyTable(test.properties || [], "JUnit properties", reveal));
     if (test.measured !== null || test.target !== null || test.minimum !== null || test.maximum !== null) {
       var row = document.createElement("p");
