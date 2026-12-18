@@ -760,6 +760,58 @@
     return bins;
   }
 
+  function testNumber(name) {
+    var text = String(name || "");
+    var run = /(?:^|[^A-Za-z0-9])run-0*(\d+)$/i.exec(text);
+    if (run) return parseInt(run[1], 10);
+    var tail = /(?:^|[^0-9])0*(\d+)$/.exec(text);
+    if (tail) return parseInt(tail[1], 10);
+    return null;
+  }
+
+  function parseTestSelection(text) {
+    var raw = String(text || "").replace(/^\s+|\s+$/g, "");
+    if (!raw) return null;
+    var parts = raw.split(",");
+    var seen = {};
+    var found = [];
+    function add(number) {
+      if (seen[number]) return;
+      seen[number] = true;
+      found.push(number);
+    }
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i].replace(/^\s+|\s+$/g, "");
+      if (!part) continue;
+      var range = /^0*(\d+)\s*-\s*0*(\d+)$/.exec(part);
+      if (range) {
+        var start = parseInt(range[1], 10);
+        var end = parseInt(range[2], 10);
+        if (start > end) {
+          var swap = start;
+          start = end;
+          end = swap;
+        }
+        if (end - start > 10000) end = start + 10000;
+        for (var n = start; n <= end; n++) add(n);
+        continue;
+      }
+      var single = /^0*(\d+)$/.exec(part);
+      if (single) add(parseInt(single[1], 10));
+    }
+    found.sort(function (a, b) { return a - b; });
+    return found;
+  }
+
+  function testVisible(name, status, statusFilter, selectionText) {
+    var statusOk = !statusFilter || statusFilter === "all" || status === statusFilter;
+    var wanted = parseTestSelection(selectionText);
+    if (wanted === null) return statusOk;
+    var number = testNumber(name);
+    var numberOk = number !== null && wanted.indexOf(number) >= 0;
+    return statusOk && numberOk;
+  }
+
   function classnamesOnRun(run) {
     var seen = {};
     var names = [];
@@ -796,13 +848,16 @@
     collectTrend: collectTrend,
     collectPropertyChanges: collectPropertyChanges,
     classnamesOnRun: classnamesOnRun,
+    testNumber: testNumber,
+    parseTestSelection: parseTestSelection,
+    testVisible: testVisible,
     normalizeView: normalizeView
   };
 
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all" };
+  var state = { status: "all", testNumbers: "01" };
   var view = { properties: {} };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -833,6 +888,17 @@
       applyFilter();
     });
   }
+
+  on(byId("test-numbers"), "input", function () {
+    state.testNumbers = byId("test-numbers").value;
+    applyFilter();
+  });
+  on(byId("show-all-tests"), "click", function () {
+    var input = byId("test-numbers");
+    if (input) input.value = "";
+    state.testNumbers = "";
+    applyFilter();
+  });
 
   function runIndex() {
     var value = byId("run").value;
@@ -1173,6 +1239,7 @@
     var article = document.createElement("article");
     article.className = "test";
     article.setAttribute("data-status", test.status || "");
+    article.setAttribute("data-name", test.name || "");
     var heading = document.createElement("h3");
     heading.textContent = test.name || "(unnamed)";
     article.appendChild(heading);
@@ -1343,10 +1410,27 @@
 
   function applyFilter() {
     var articles = document.querySelectorAll("#tests article");
+    var shown = 0;
     for (var i = 0; i < articles.length; i++) {
-      var show = state.status === "all" || articles[i].getAttribute("data-status") === state.status;
-      if (show) articles[i].classList.remove("is-hidden");
-      else articles[i].classList.add("is-hidden");
+      var show = testVisible(
+        articles[i].getAttribute("data-name"),
+        articles[i].getAttribute("data-status"),
+        state.status,
+        state.testNumbers
+      );
+      if (show) {
+        articles[i].classList.remove("is-hidden");
+        shown += 1;
+      } else articles[i].classList.add("is-hidden");
+    }
+    var note = byId("test-filter-note");
+    if (!note) return;
+    if (!String(state.testNumbers || "").replace(/^\s+|\s+$/g, "")) {
+      note.textContent = "Showing all tests.";
+    } else if (!shown) {
+      note.textContent = "No tests match " + state.testNumbers + ".";
+    } else {
+      note.textContent = "Showing tests " + state.testNumbers + ".";
     }
   }
 

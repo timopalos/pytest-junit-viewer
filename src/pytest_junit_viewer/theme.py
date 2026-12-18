@@ -101,7 +101,7 @@ p { margin: 0 0 8px; }
   align-items: center;
   margin: 8px 0 16px;
 }
-button, .button, select {
+button, .button, select, input[type="text"] {
   background: var(--card);
   color: var(--text);
   border: 1px solid var(--line);
@@ -111,8 +111,9 @@ button, .button, select {
 }
 button, .button { cursor: pointer; }
 button.is-active, .button.is-active { border-color: var(--measured); }
-select { max-width: 100%; }
-button:focus, select:focus, .button:focus {
+select, input[type="text"] { max-width: 100%; }
+input[type="text"] { min-width: 180px; }
+button:focus, select:focus, input:focus, .button:focus {
   outline: 2px solid var(--measured);
   outline-offset: 2px;
 }

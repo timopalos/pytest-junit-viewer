@@ -146,6 +146,51 @@ def test_case_insensitive_filename(tmp_path: Path):
     assert found[0].tests[0].classname == "c"
 
 
+def test_default_test_list_is_run_01_and_number_queries_combine_with_status():
+    assert _run_page_script("testNumber", {"name": "bench.power::voltage_run-01"}) == 1
+    assert _run_page_script("testNumber", {"name": "run-01"}) == 1
+    assert _run_page_script("testNumber", {"name": "sensor_run-10"}) == 10
+    assert _run_page_script("parseTestSelection", {"text": ""}) is None
+    assert _run_page_script("parseTestSelection", {"text": "01"}) == [1]
+    assert _run_page_script("parseTestSelection", {"text": "1"}) == [1]
+    assert _run_page_script("parseTestSelection", {"text": "1, 3, 5"}) == [1, 3, 5]
+    assert _run_page_script("parseTestSelection", {"text": "1-5"}) == [1, 2, 3, 4, 5]
+    assert _run_page_script("parseTestSelection", {"text": "1, 3-5, 10"}) == [1, 3, 4, 5, 10]
+    names = ["alpha_run-01", "beta_run-02", "gamma_run-03", "delta_run-05"]
+    statuses = ["passed", "failed", "passed", "skipped"]
+    visible = [
+        name
+        for name, status in zip(names, statuses)
+        if _run_page_script(
+            "testVisible",
+            {"name": name, "status": status, "statusFilter": "all", "selection": "01"},
+        )
+    ]
+    assert visible == ["alpha_run-01"]
+    passed_range = [
+        name
+        for name, status in zip(names, statuses)
+        if _run_page_script(
+            "testVisible",
+            {"name": name, "status": status, "statusFilter": "passed", "selection": "1-3"},
+        )
+    ]
+    assert passed_range == ["alpha_run-01", "gamma_run-03"]
+    everything = [
+        name
+        for name, status in zip(names, statuses)
+        if _run_page_script(
+            "testVisible",
+            {"name": name, "status": status, "statusFilter": "failed", "selection": ""},
+        )
+    ]
+    assert everything == ["beta_run-02"]
+    html = render_page()
+    assert 'id="test-numbers"' in html
+    assert 'value="01"' in html
+    assert 'id="show-all-tests"' in html
+
+
 def test_summary_cards_share_one_wrapping_row():
     html = render_page()
     assert ".summary, .stats" in html
@@ -491,6 +536,9 @@ else if (process.argv[2] === "collectTrend") result = context.JUnitViewer.collec
 else if (process.argv[2] === "collectPropertyChanges") result = context.JUnitViewer.collectPropertyChanges(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "classnamesOnRun") result = context.JUnitViewer.classnamesOnRun(payload.run);
 else if (process.argv[2] === "normalizeView") result = context.JUnitViewer.normalizeView(payload.view);
+else if (process.argv[2] === "testNumber") result = context.JUnitViewer.testNumber(payload.name);
+else if (process.argv[2] === "parseTestSelection") result = context.JUnitViewer.parseTestSelection(payload.text);
+else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVisible(payload.name, payload.status, payload.statusFilter, payload.selection);
 else throw new Error("unknown operation");
 process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "histogram" ? result : JSON.stringify(result));
 """

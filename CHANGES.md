@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.7
+
+The Tests list starts on test 01 and can be narrowed by number.
+
+- By default only the test whose name ends like `run-01` is listed. `1` and `01` are the same number.
+- The test-number box accepts one number, a comma-separated list (`1, 3, 5`), a dash range (`1-5`), and mixes (`1, 3-5, 10`).
+- Clearing the box, or **All tests**, lists every test. The All / Passed / Failed / Errors / Skipped tabs still apply on top of that.
+
+### Verification
+
+- `python -m pytest`: 19 passed. `run-01` is the default match, the mixed query `1, 3-5, 10` parses, and a Passed tab hides a failed test inside the number range.
+
 ## 0.2.6
 
 The six summary cards sit on one row and wrap on a narrow window.
