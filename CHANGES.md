@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.20
+
+The page drops the intro lines and opens property visibility from a button.
+
+- The lines that started with "This is the installed..." and "Open this file..." are gone. So is "No evidence folder...".
+- **Choose evidence folder** is yellow until a folder is loaded. The highlight goes away after the folder loads.
+- **Properties visibility** sits to the left of **Log y-axis**. It opens the show/hide list in a popup. Close, Escape, or the backdrop closes it.
+
+### Verification
+
+- `python -m pytest`: 30 passed. The page no longer contains those three lines, the folder button starts with the yellow highlight, and the visibility button comes before Log y-axis.
+
 ## 0.2.19
 
 The Tests section filters sit on separate rows, and a property query can narrow the list.

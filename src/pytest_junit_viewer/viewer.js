@@ -1415,6 +1415,22 @@
     if (trigger) trigger.setAttribute("aria-expanded", "false");
   }
 
+  function openPropertyPopup() {
+    var popup = byId("property-popup");
+    var trigger = byId("property-visibility");
+    if (!popup) return;
+    popup.hidden = false;
+    if (trigger) trigger.setAttribute("aria-expanded", "true");
+  }
+
+  function closePropertyPopup() {
+    var popup = byId("property-popup");
+    var trigger = byId("property-visibility");
+    if (!popup) return;
+    popup.hidden = true;
+    if (trigger) trigger.setAttribute("aria-expanded", "false");
+  }
+
   function addOption(seen, options, kind, value, label) {
     var key = kind + "\u001f" + value;
     if (seen[key]) return;
@@ -2029,7 +2045,6 @@
   function render() {
     var runs = data.runs || [];
     var index = runIndex();
-    byId("folder-label").textContent = data.folderLabel || "No evidence folder chosen yet.";
     if (index < 0 || !runs.length) {
       byId("summary").textContent = "Choose an evidence folder. Each subfolder is one test run, with junit.xml, pytest.xml, or results.xml inside it.";
       if (byId("suite-properties")) byId("suite-properties").innerHTML = "";
@@ -2062,6 +2077,8 @@
     data = model;
     data.folderLabel = folderLabel;
     showError("");
+    var folderButton = document.querySelector('label[for="folder"]');
+    if (folderButton) folderButton.classList.remove("needs-folder");
     fillRuns();
     fillTypes();
     render();
@@ -2071,8 +2088,14 @@
   on(byId("run-close"), "click", closeRunPopup);
   on(byId("run-backdrop"), "click", closeRunPopup);
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") closeRunPopup();
+    if (event.key === "Escape") {
+      closeRunPopup();
+      closePropertyPopup();
+    }
   });
+  on(byId("property-visibility"), "click", openPropertyPopup);
+  on(byId("property-close"), "click", closePropertyPopup);
+  on(byId("property-backdrop"), "click", closePropertyPopup);
   on(byId("y-scale"), "click", function () {
     state.logScale = !state.logScale;
     byId("y-scale").textContent = state.logScale ? "Linear y-axis" : "Log y-axis";

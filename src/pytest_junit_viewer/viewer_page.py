@@ -34,13 +34,11 @@ def render_page() -> str:
 <div>
 <h1>pytest junit viewer</h1>
 <p id="build-number">Build {build}</p>
-<p class="sub">This is the installed pytest-junit-viewer build. A newer install changes it. It is not read from the JUnit file.</p>
-<p id="folder-label" class="sub">No evidence folder chosen yet.</p>
 </div>
 <button id="theme" type="button">Light theme</button>
 </header>
 <div class="controls">
-<label class="button" for="folder">Choose evidence folder</label>
+<label class="button needs-folder" for="folder">Choose evidence folder</label>
 <input id="folder" type="file" webkitdirectory directory multiple>
 <div class="run-picker">
 <button type="button" id="run-trigger" aria-haspopup="dialog" aria-expanded="false">Select a run</button>
@@ -58,19 +56,28 @@ def render_page() -> str:
 </div>
 <label>Classname <select id="type"></select></label>
 </div>
-<p class="sub">Open this file in Microsoft Edge, including from a file:// address. Choose the evidence folder here. Each subfolder is one test run. The classname list is the testcase classnames on the selected run. The chart and the property table include every run that has that classname. Show and Hide save whether a property is shown. That file is in the user profile, not in this page. The page is dark by default.</p>
 <p id="view-note" class="banner"></p>
 <p id="error" class="banner"></p>
 <section id="summary" class="summary" aria-label="Summary"></section>
 <section id="suite-properties" class="suite-properties"></section>
 <h2>Histograms across runs</h2>
+<div class="chart-actions">
+<button type="button" id="property-visibility" aria-haspopup="dialog" aria-expanded="false">Properties visibility</button>
 <button id="y-scale" type="button">Log y-axis</button>
+</div>
+<div id="property-popup" class="run-popup" hidden>
+<div class="run-backdrop" id="property-backdrop"></div>
+<div class="run-dialog" role="dialog" aria-label="Properties visibility">
+<div class="run-dialog-head">
+<strong>Properties visibility</strong>
+<button type="button" id="property-close">Close</button>
+</div>
+<div id="property-changes"></div>
+</div>
+</div>
 <p id="trend-caption" class="sub"></p>
 <div id="stats" class="summary"></div>
 <div id="trend" class="chart"></div>
-<h2>Properties</h2>
-<p class="sub">Property names for the selected classname. Show or Hide decides whether that property appears in the histograms and under each test. Every property starts hidden. The choice is saved as shown or hidden, without the property values.</p>
-<div id="property-changes"></div>
 <h2>This run</h2>
 <div id="run-charts"></div>
 <h2>Tests</h2>

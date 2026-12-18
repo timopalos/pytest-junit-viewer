@@ -149,6 +149,19 @@ button, .button, select, input[type="text"] {
 }
 button, .button { cursor: pointer; }
 button.is-active, .button.is-active { border-color: var(--measured); }
+label.button.needs-folder {
+  background: #f5d76e;
+  color: #1a1400;
+  border-color: #f5d76e;
+  font-weight: 600;
+}
+.chart-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 12px;
+}
 select, input[type="text"] { max-width: 100%; }
 input[type="text"] { min-width: 180px; }
 button:focus, select:focus, input:focus, .button:focus {

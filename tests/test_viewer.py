@@ -329,8 +329,9 @@ def test_property_list_is_names_with_show_hide_and_starts_hidden():
     assert "2026-01-10" not in names
     assert all(isinstance(name, str) for name in names)
     html = render_page()
-    assert "Every property starts hidden" in html
-    assert "Across runs" not in html.split("Properties")[1][:400]
+    assert 'id="property-visibility"' in html
+    assert 'id="property-changes"' in html
+    assert "<h2>Properties</h2>" not in html
 
 
 def test_card_property_button_matches_the_properties_list():
@@ -505,6 +506,21 @@ def test_property_query_combines_with_status_and_test_numbers():
     assert html.index('id="test-numbers"') < html.index('id="property-query"')
     assert 'id="property-suggest"' in html
     assert 'id="property-query-note"' in html
+
+
+def test_folder_prompt_and_property_visibility_popup():
+    html = render_page()
+    assert "This is the installed" not in html
+    assert "Open this file" not in html
+    assert "No evidence folder" not in html
+    assert 'class="button needs-folder"' in html
+    assert "#f5d76e" in html
+    assert html.index('id="property-visibility"') < html.index('id="y-scale"')
+    assert "Properties visibility" in html
+    assert 'id="property-popup"' in html
+    assert 'id="property-close"' in html
+    assert 'id="property-backdrop"' in html
+    assert "needs-folder" in html.split("function loadModel")[1]
 
 
 def test_summary_cards_share_one_wrapping_row():
