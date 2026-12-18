@@ -296,6 +296,29 @@ def test_properties_are_listed_and_compared_across_runs():
     assert requirement["runs"] == ["run-a", "run-b"]
 
 
+def test_histograms_fit_the_x_axis_to_values_across_runs():
+    model = _run_page_script("buildModel", {"files": _evidence_files()})
+    series = _run_page_script(
+        "numericSeries",
+        {"runs": model["runs"], "kind": "classname", "value": "bench.power"},
+    )
+    measured = next(item for item in series if item["name"] == "measured")
+    assert 3.48 in measured["values"]
+    assert 0.47 in measured["values"]
+    svg = _run_page_script("histogram", {"values": measured["values"], "title": "measured"})
+    assert f'data-min="{_axis(min(measured["values"]))}"' in svg
+    assert f'data-max="{_axis(max(measured["values"]))}"' in svg
+    assert 'class="bar"' in svg
+    voltage = _run_page_script("histogram", {"values": [3.3, 3.36, 3.48], "title": "voltage"})
+    assert 'data-min="3.3"' in voltage
+    assert 'data-max="3.48"' in voltage
+    assert "0.47" not in voltage
+    current = _run_page_script("histogram", {"values": [0.47, 0.5, 0.54], "title": "current"})
+    assert 'data-min="0.47"' in current
+    assert 'data-max="0.54"' in current
+    assert "3.48" not in current
+
+
 def test_page_build_is_the_installed_package_not_a_junit_property():
     from pytest_junit_viewer import __version__
     from pytest_junit_viewer.build_info import installed_build
@@ -384,6 +407,10 @@ def test_classname_list_follows_the_selected_run():
     assert cleaned == {"properties": {"requirement": "hidden", "measured": "shown"}}
 
 
+def _axis(value: float) -> str:
+    return f"{value:.4f}".rstrip("0").rstrip(".")
+
+
 def _evidence_files():
     files = []
     for path in sorted(EVIDENCE.rglob("*")):
@@ -449,12 +476,14 @@ let result;
 if (process.argv[2] === "buildModel") result = context.JUnitViewer.buildModel(payload.files);
 else if (process.argv[2] === "parseXml") result = context.JUnitViewer.parseXml(payload.text);
 else if (process.argv[2] === "svgChart") result = context.JUnitViewer.svgChart(payload.points, payload.title);
+else if (process.argv[2] === "histogram") result = context.JUnitViewer.histogram(payload.values, payload.title);
+else if (process.argv[2] === "numericSeries") result = context.JUnitViewer.numericSeries(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "collectTrend") result = context.JUnitViewer.collectTrend(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "collectPropertyChanges") result = context.JUnitViewer.collectPropertyChanges(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "classnamesOnRun") result = context.JUnitViewer.classnamesOnRun(payload.run);
 else if (process.argv[2] === "normalizeView") result = context.JUnitViewer.normalizeView(payload.view);
 else throw new Error("unknown operation");
-process.stdout.write(process.argv[2] === "svgChart" ? result : JSON.stringify(result));
+process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "histogram" ? result : JSON.stringify(result));
 """
     completed = subprocess.run(
         ["node", "-e", script, str(VIEWER_JS), operation],
@@ -464,6 +493,6 @@ process.stdout.write(process.argv[2] === "svgChart" ? result : JSON.stringify(re
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
-    if operation == "svgChart":
+    if operation in {"svgChart", "histogram"}:
         return completed.stdout
     return json.loads(completed.stdout)

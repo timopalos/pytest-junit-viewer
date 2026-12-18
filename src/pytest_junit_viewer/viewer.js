@@ -653,6 +653,113 @@
     return Number(value).toFixed(2);
   }
 
+  function numericSeries(runs, kind, value) {
+    var sel = { kind: kind, value: value };
+    var series = {};
+    var order = [];
+    function add(name, number) {
+      if (!series[name]) {
+        series[name] = [];
+        order.push(name);
+      }
+      series[name].push(number);
+    }
+    var list = runs || [];
+    for (var i = 0; i < list.length; i++) {
+      var tests = list[i].tests || [];
+      for (var j = 0; j < tests.length; j++) {
+        var test = tests[j];
+        if (!matches(test, sel)) continue;
+        var usedMeasured = false;
+        if (typeof test.measured === "number") {
+          add("measured", test.measured);
+          usedMeasured = true;
+        }
+        var props = test.properties || [];
+        for (var p = 0; p < props.length; p++) {
+          if (usedMeasured && sameToken(props[p].name, "measured")) continue;
+          var number = parseNumber(props[p].value);
+          if (number === null) continue;
+          add(props[p].name, number);
+        }
+      }
+    }
+    var result = [];
+    for (var s = 0; s < order.length; s++) result.push({ name: order[s], values: series[order[s]] });
+    return result;
+  }
+
+  function histogram(values, title) {
+    var width = 800;
+    var height = 280;
+    var padL = 48;
+    var padR = 16;
+    var padT = 28;
+    var padB = 42;
+    var label = escapeHtml(title || "Values");
+    var nums = [];
+    for (var i = 0; i < (values || []).length; i++) {
+      if (typeof values[i] === "number" && values[i] === values[i]) nums.push(values[i]);
+    }
+    if (!nums.length) {
+      return '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + label + '">' +
+        '<text class="chart-label" x="24" y="40">No numeric values for this histogram.</text></svg>';
+    }
+    var lo = nums[0];
+    var hi = nums[0];
+    for (var n = 1; n < nums.length; n++) {
+      if (nums[n] < lo) lo = nums[n];
+      if (nums[n] > hi) hi = nums[n];
+    }
+    var bins = histogramCounts(nums, lo, hi);
+    var peak = 1;
+    for (var b = 0; b < bins.length; b++) if (bins[b].count > peak) peak = bins[b].count;
+    var innerW = width - padL - padR;
+    var innerH = height - padT - padB;
+    var parts = [
+      '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + label + '" data-min="' +
+        escapeHtml(formatNumber(lo)) + '" data-max="' + escapeHtml(formatNumber(hi)) + '">',
+      "<title>" + label + "</title>"
+    ];
+    for (var tick = 0; tick <= peak; tick++) {
+      var gy = padT + innerH - (innerH * tick / peak);
+      parts.push('<line class="grid" x1="' + padL + '" y1="' + num(gy) + '" x2="' + (width - padR) + '" y2="' + num(gy) + '"/>');
+      parts.push('<text class="chart-label" x="' + (padL - 8) + '" y="' + num(gy + 4) + '" text-anchor="end">' + tick + "</text>");
+    }
+    var slot = innerW / bins.length;
+    for (var bar = 0; bar < bins.length; bar++) {
+      var barH = innerH * bins[bar].count / peak;
+      var x = padL + slot * bar + 2;
+      var y = padT + innerH - barH;
+      parts.push('<rect class="bar" x="' + num(x) + '" y="' + num(y) + '" width="' + num(Math.max(1, slot - 4)) + '" height="' + num(barH) + '"><title>' +
+        escapeHtml(formatNumber(bins[bar].lo) + "–" + formatNumber(bins[bar].hi) + ": " + bins[bar].count) + "</title></rect>");
+    }
+    parts.push('<text class="chart-label" x="' + padL + '" y="' + (height - 14) + '">' + escapeHtml(formatNumber(lo)) + "</text>");
+    parts.push('<text class="chart-label" text-anchor="end" x="' + (width - padR) + '" y="' + (height - 14) + '">' + escapeHtml(formatNumber(hi)) + "</text>");
+    parts.push("</svg>");
+    return parts.join("");
+  }
+
+  function histogramCounts(values, lo, hi) {
+    var binCount = 1;
+    if (hi > lo) binCount = Math.max(1, Math.min(12, Math.ceil(Math.sqrt(values.length))));
+    var width = hi > lo ? (hi - lo) / binCount : 1;
+    var bins = [];
+    for (var i = 0; i < binCount; i++) {
+      bins.push({ lo: lo + width * i, hi: i === binCount - 1 ? hi : lo + width * (i + 1), count: 0 });
+    }
+    for (var v = 0; v < values.length; v++) {
+      var index = 0;
+      if (hi > lo) {
+        index = Math.floor((values[v] - lo) / width);
+        if (index >= binCount) index = binCount - 1;
+        if (index < 0) index = 0;
+      }
+      bins[index].count += 1;
+    }
+    return bins;
+  }
+
   function classnamesOnRun(run) {
     var seen = {};
     var names = [];
@@ -684,6 +791,8 @@
     groupFiles: groupFiles,
     parseXml: parseXml,
     svgChart: svgChart,
+    histogram: histogram,
+    numericSeries: numericSeries,
     collectTrend: collectTrend,
     collectPropertyChanges: collectPropertyChanges,
     classnamesOnRun: classnamesOnRun,
@@ -1253,8 +1362,25 @@
     applyFilter();
   }
 
-  function drawChart(host, points, title) {
-    host.innerHTML = svgChart(points, title);
+  function drawHistograms(host, series) {
+    host.innerHTML = "";
+    var drawn = 0;
+    for (var i = 0; i < series.length; i++) {
+      if (isHidden(series[i].name)) continue;
+      if (!series[i].values.length) continue;
+      var block = document.createElement("div");
+      block.className = "panel";
+      var title = document.createElement("h3");
+      title.textContent = series[i].name;
+      var chart = document.createElement("div");
+      chart.className = "chart";
+      chart.innerHTML = histogram(series[i].values, series[i].name);
+      block.appendChild(title);
+      block.appendChild(chart);
+      host.appendChild(block);
+      drawn += 1;
+    }
+    if (!drawn) host.textContent = "No numeric property values for this classname.";
   }
 
   function render() {
@@ -1276,37 +1402,12 @@
     var sel = typeSelection();
     var trendPoints = collectTrend(runs, sel && sel.kind, sel && sel.value);
     var typeLabel = sel ? sel.value : "classname";
-    byId("trend-caption").textContent = "Measured " + typeLabel + " in every run that includes this classname, against target and limits.";
+    byId("trend-caption").textContent = "Histograms of numeric properties for " + typeLabel + ". Each x-axis runs from the smallest to the largest value in that histogram, including every run with this classname.";
     renderStats(trendPoints);
-    drawChart(byId("trend"), trendPoints, typeLabel);
+    drawHistograms(byId("trend"), numericSeries(runs, sel && sel.kind, sel && sel.value));
     renderPropertyChanges(runs, sel && sel.kind, sel && sel.value);
-    var groups = {};
-    var order = [];
-    var runTests = run.tests || [];
-    for (var t = 0; t < runTests.length; t++) {
-      if (typeof runTests[t].measured !== "number") continue;
-      var key = runTests[t].measurement_name || ((runTests[t].classname || "") + " " + (runTests[t].name || ""));
-      if (!groups[key]) {
-        groups[key] = [];
-        order.push(key);
-      }
-      groups[key].push(pointFrom(runTests[t], runTests[t].name || key));
-    }
     var host = byId("run-charts");
-    host.innerHTML = "";
-    if (!order.length) host.textContent = "This run has no measured values.";
-    for (var g = 0; g < order.length; g++) {
-      var block = document.createElement("div");
-      block.className = "panel";
-      var title = document.createElement("h3");
-      title.textContent = order[g];
-      var chartHost = document.createElement("div");
-      chartHost.className = "chart";
-      block.appendChild(title);
-      block.appendChild(chartHost);
-      host.appendChild(block);
-      drawChart(chartHost, groups[order[g]], order[g]);
-    }
+    drawHistograms(host, numericSeries([run], sel && sel.kind, sel && sel.value));
     renderTests(run);
   }
 

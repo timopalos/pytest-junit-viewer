@@ -49,7 +49,7 @@ def render_page() -> str:
 <p id="view-note" class="banner"></p>
 <p id="error" class="banner"></p>
 <section id="summary" class="summary" aria-label="Summary"></section>
-<h2>Across runs</h2>
+<h2>Histograms across runs</h2>
 <p id="trend-caption" class="sub"></p>
 <div id="stats" class="summary"></div>
 <div id="trend" class="chart"></div>

@@ -157,6 +157,7 @@ pre {
 .band { fill: var(--band); stroke: var(--limit); stroke-width: 1; }
 .grid { stroke: var(--grid); stroke-width: 1; }
 .point { fill: var(--measured); }
+.bar { fill: var(--measured); }
 .point.outside { fill: var(--bad); }
 .chart-label {
   fill: var(--muted);

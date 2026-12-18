@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.5
+
+Property-value charts are histograms, and each x-axis fits its own values.
+
+- For the selected classname, each numeric property is a histogram of its values from every run that has that classname. The selected run has the same histograms for its own values.
+- The x-axis minimum is the smallest plotted value and the maximum is the largest. A voltage series and a current series do not share an axis.
+- The dark theme, in-page folder load, classname dropdown, shown-or-hidden view file, and installed package build are unchanged.
+
+### Verification
+
+- `python -m pytest`: 17 passed. `bench.power` measured values across the sample runs set the histogram ends, and 3.30–3.48 does not include 0.47.
+
 ## 0.2.4
 
 The build number at the top is the installed package, not a JUnit property.
