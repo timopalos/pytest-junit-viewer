@@ -68,7 +68,7 @@ def render_page() -> str:
 <label>Test numbers <input id="test-numbers" type="text" value="01" placeholder="01 or 1, 3-5, 10"></label>
 <button id="show-all-tests" type="button">All tests</button>
 </div>
-<p id="test-filter-note" class="sub">Showing tests 01. Clear the box or choose All tests to list every test. Numbers match the test name, for example run-01.</p>
+<p id="test-filter-note" class="sub">Showing tests 01. Clear the box or choose All tests to list every test. 1 and 01 match run-01 inside the test name, including names like test_reboot_sequence[pcbu63-s1-mgmt-run-01].</p>
 <div id="tests"></div>
 </div>
 <script>

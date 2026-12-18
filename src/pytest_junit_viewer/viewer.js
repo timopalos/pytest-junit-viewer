@@ -762,11 +762,11 @@
 
   function testNumber(name) {
     var text = String(name || "");
-    var run = /(?:^|[^A-Za-z0-9])run-0*(\d+)$/i.exec(text);
-    if (run) return parseInt(run[1], 10);
-    var tail = /(?:^|[^0-9])0*(\d+)$/.exec(text);
-    if (tail) return parseInt(tail[1], 10);
-    return null;
+    var re = /run-0*(\d+)/ig;
+    var match;
+    var found = null;
+    while ((match = re.exec(text))) found = parseInt(match[1], 10);
+    return found;
   }
 
   function parseTestSelection(text) {

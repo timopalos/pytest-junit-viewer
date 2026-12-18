@@ -167,6 +167,49 @@ def test_default_test_list_is_run_01_and_number_queries_combine_with_status():
         )
     ]
     assert visible == ["alpha_run-01"]
+    bracketed = [
+        "test_reboot_sequence[pcbu63-s1-mgmt-run-01]",
+        "test_reboot_sequence[pcbu63-s1-mgmt-run-02]",
+        "test_reboot_sequence[pcbu63-s1-mgmt-run-04]",
+    ]
+    assert _run_page_script("testNumber", {"name": bracketed[0]}) == 1
+    assert _run_page_script("testNumber", {"name": bracketed[1]}) == 2
+    default_shown = [
+        name
+        for name in bracketed
+        if _run_page_script(
+            "testVisible",
+            {"name": name, "status": "passed", "statusFilter": "all", "selection": "01"},
+        )
+    ]
+    assert default_shown == [bracketed[0]]
+    typed_one = [
+        name
+        for name in bracketed
+        if _run_page_script(
+            "testVisible",
+            {"name": name, "status": "passed", "statusFilter": "all", "selection": "1"},
+        )
+    ]
+    assert typed_one == [bracketed[0]]
+    mixed = [
+        name
+        for name in bracketed
+        if _run_page_script(
+            "testVisible",
+            {"name": name, "status": "passed", "statusFilter": "all", "selection": "1, 3-5, 10"},
+        )
+    ]
+    assert mixed == [bracketed[0], bracketed[2]]
+    padded_range = [
+        name
+        for name in bracketed
+        if _run_page_script(
+            "testVisible",
+            {"name": name, "status": "passed", "statusFilter": "all", "selection": "01-05"},
+        )
+    ]
+    assert padded_range == bracketed
     passed_range = [
         name
         for name, status in zip(names, statuses)

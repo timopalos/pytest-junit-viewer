@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.10
+
+Test numbers match `run-01` inside brackets, not only at the end of the name.
+
+- `test_reboot_sequence[pcbu63-s1-mgmt-run-01]` is test 1. `01` and `1` both select it. `run-02` stays hidden on the default load.
+- Lists and ranges still work, including `1, 3-5, 10` and `01-05`.
+
+### Verification
+
+- `python -m pytest`: 21 passed, including `test_reboot_sequence[pcbu63-s1-mgmt-run-01]` for `01`, `1`, `1, 3-5, 10`, and `01-05`.
+
 ## 0.2.9
 
 Showing or hiding a property saves the view file without a second command.
