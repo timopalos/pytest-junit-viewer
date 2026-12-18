@@ -976,13 +976,191 @@
     return found;
   }
 
-  function testVisible(name, status, statusFilter, selectionText) {
+  function testVisible(name, status, statusFilter, selectionText, properties, queryText) {
     var statusOk = !statusFilter || statusFilter === "all" || status === statusFilter;
     var wanted = parseTestSelection(selectionText);
-    if (wanted === null) return statusOk;
-    var number = testNumber(name);
-    var numberOk = number !== null && wanted.indexOf(number) >= 0;
-    return statusOk && numberOk;
+    var numberOk = true;
+    if (wanted !== null) {
+      var number = testNumber(name);
+      numberOk = number !== null && wanted.indexOf(number) >= 0;
+    }
+    if (!statusOk || !numberOk) return false;
+    var parsed = parsePropertyQuery(queryText);
+    if (!parsed.ok || parsed.empty) return true;
+    return propertyQueryMatches(parsed, properties);
+  }
+
+  function isNumericText(value) {
+    return /^-?\d+(?:\.\d+)?$/.test(String(value).replace(/^\s+|\s+$/g, ""));
+  }
+
+  function compareProperty(left, op, right) {
+    var rawLeft = String(left);
+    var rawRight = String(right);
+    var numeric = isNumericText(rawLeft) && isNumericText(rawRight);
+    var a = numeric ? parseFloat(rawLeft) : rawLeft;
+    var b = numeric ? parseFloat(rawRight) : rawRight;
+    if (op === "=") return a === b;
+    if (op === "!=") return a !== b;
+    if (op === "<") return a < b;
+    if (op === "<=") return a <= b;
+    if (op === ">") return a > b;
+    if (op === ">=") return a >= b;
+    return false;
+  }
+
+  function tokenizePropertyQuery(text) {
+    var source = String(text || "");
+    var index = 0;
+    var tokens = [];
+    while (index < source.length) {
+      if (/\s/.test(source.charAt(index))) {
+        index += 1;
+        continue;
+      }
+      var quote = source.charAt(index);
+      if (quote === '"' || quote === "'") {
+        index += 1;
+        var quoted = "";
+        while (index < source.length && source.charAt(index) !== quote) {
+          quoted += source.charAt(index);
+          index += 1;
+        }
+        if (index >= source.length) return { error: "Unclosed quote" };
+        index += 1;
+        tokens.push({ type: "word", value: quoted });
+        continue;
+      }
+      var op = /^(!=|<=|>=|=|<|>)/.exec(source.slice(index));
+      if (op) {
+        tokens.push({ type: "op", value: op[1] });
+        index += op[1].length;
+        continue;
+      }
+      var word = /^[^\s!=<>"']+/.exec(source.slice(index));
+      if (!word) return { error: "Invalid query" };
+      if (/^(and|or)$/i.test(word[0])) tokens.push({ type: word[0].toLowerCase() });
+      else tokens.push({ type: "word", value: word[0] });
+      index += word[0].length;
+    }
+    return { tokens: tokens };
+  }
+
+  function parsePropertyQuery(text) {
+    var raw = String(text || "").replace(/^\s+|\s+$/g, "");
+    if (!raw) return { ok: true, empty: true };
+    var lexed = tokenizePropertyQuery(raw);
+    if (lexed.error) return { ok: false, empty: false, error: lexed.error };
+    var tokens = lexed.tokens;
+    var pos = 0;
+    function peek() { return tokens[pos]; }
+    function eat() { return tokens[pos++]; }
+    function parseComparison() {
+      var name = eat();
+      var op = eat();
+      var value = eat();
+      if (!name || name.type !== "word" || !op || op.type !== "op" || !value || value.type !== "word") return null;
+      return { type: "cmp", name: name.value, op: op.value, value: value.value };
+    }
+    function parseAnd() {
+      var first = parseComparison();
+      if (!first) return null;
+      var terms = [first];
+      while (peek() && peek().type === "and") {
+        eat();
+        var next = parseComparison();
+        if (!next) return null;
+        terms.push(next);
+      }
+      return terms.length === 1 ? first : { type: "and", terms: terms };
+    }
+    function parseOr() {
+      var first = parseAnd();
+      if (!first) return null;
+      var terms = [first];
+      while (peek() && peek().type === "or") {
+        eat();
+        var next = parseAnd();
+        if (!next) return null;
+        terms.push(next);
+      }
+      return terms.length === 1 ? first : { type: "or", terms: terms };
+    }
+    var ast = parseOr();
+    if (!ast || pos !== tokens.length) return { ok: false, empty: false, error: "Invalid query" };
+    return { ok: true, empty: false, ast: ast };
+  }
+
+  function propertyQueryMatches(parsed, properties) {
+    var list = properties || [];
+    function valuesFor(name) {
+      var found = [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].name === name) found.push(list[i].value);
+      }
+      return found;
+    }
+    function evalNode(node) {
+      if (!node) return false;
+      if (node.type === "or") {
+        for (var i = 0; i < node.terms.length; i++) if (evalNode(node.terms[i])) return true;
+        return false;
+      }
+      if (node.type === "and") {
+        for (var j = 0; j < node.terms.length; j++) if (!evalNode(node.terms[j])) return false;
+        return true;
+      }
+      var values = valuesFor(node.name);
+      for (var k = 0; k < values.length; k++) {
+        if (compareProperty(values[k], node.op, node.value)) return true;
+      }
+      return false;
+    }
+    return evalNode(parsed.ast);
+  }
+
+  function propertyNameToken(query, caret) {
+    var text = String(query || "");
+    var pos = caret == null ? text.length : caret;
+    if (pos < 0) pos = 0;
+    if (pos > text.length) pos = text.length;
+    var upto = text.slice(0, pos);
+    var boundary = 0;
+    var marker = /\b(?:AND|OR)\b/gi;
+    var match;
+    while ((match = marker.exec(upto))) boundary = match.index + match[0].length;
+    var segment = upto.slice(boundary);
+    if (/!=|<=|>=|=|<|>/.test(segment)) return null;
+    var leading = /^\s*/.exec(segment);
+    var skipped = leading ? leading[0].length : 0;
+    return { start: boundary + skipped, prefix: segment.slice(skipped) };
+  }
+
+  function propertySuggestions(names, query, caret) {
+    var token = propertyNameToken(query, caret);
+    if (!token || !token.prefix) return [];
+    var prefix = token.prefix.toLowerCase();
+    var seen = {};
+    var matches = [];
+    var list = names || [];
+    for (var i = 0; i < list.length; i++) {
+      var name = String(list[i] || "");
+      if (!name || seen[name]) continue;
+      if (name.toLowerCase().indexOf(prefix) !== 0) continue;
+      seen[name] = true;
+      matches.push(name);
+    }
+    matches.sort();
+    return matches;
+  }
+
+  function acceptPropertySuggestion(query, caret, name) {
+    var text = String(query || "");
+    var pos = caret == null ? text.length : caret;
+    var token = propertyNameToken(text, pos);
+    if (!token) return { text: text, caret: pos };
+    var next = text.slice(0, token.start) + name + text.slice(pos);
+    return { text: next, caret: token.start + String(name).length };
   }
 
   function classnamesOnRun(run) {
@@ -1070,13 +1248,16 @@
     groupRuns: groupRuns,
     parseTestSelection: parseTestSelection,
     testVisible: testVisible,
+    parsePropertyQuery: parsePropertyQuery,
+    propertySuggestions: propertySuggestions,
+    acceptPropertySuggestion: acceptPropertySuggestion,
     normalizeView: normalizeView
   };
 
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "01", revealed: {}, logScale: false };
+  var state = { status: "all", testNumbers: "01", propertyQuery: "", revealed: {}, logScale: false };
   var view = { properties: {} };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -1117,6 +1298,29 @@
     if (input) input.value = "";
     state.testNumbers = "";
     applyFilter();
+  });
+  on(byId("property-query"), "input", function () {
+    state.propertyQuery = byId("property-query").value;
+    refreshPropertySuggestions();
+    applyFilter();
+  });
+  on(byId("property-query"), "keyup", refreshPropertySuggestions);
+  on(byId("property-query"), "click", refreshPropertySuggestions);
+  on(byId("property-query"), "keydown", function (event) {
+    var box = byId("property-suggest");
+    var open = box && !box.hidden && box.querySelector("button");
+    if (!open || (event.key !== "Tab" && event.key !== "Enter")) return;
+    var buttons = box.querySelectorAll("button");
+    var chosen = buttons[0];
+    if (!chosen) return;
+    event.preventDefault();
+    takePropertySuggestion(chosen.textContent);
+  });
+  on(byId("property-query"), "blur", function () {
+    setTimeout(function () {
+      var box = byId("property-suggest");
+      if (box) box.hidden = true;
+    }, 200);
   });
 
   function runIndex() {
@@ -1541,6 +1745,7 @@
     article.className = "test";
     article.setAttribute("data-status", test.status || "");
     article.setAttribute("data-name", test.name || "");
+    article.setAttribute("data-index", String(index));
     var reveal = !!state.revealed[cardKey(test, index)];
     var head = document.createElement("div");
     head.className = "card-head";
@@ -1675,29 +1880,90 @@
     host.appendChild(list);
   }
 
+  function currentPropertyNames() {
+    var seen = {};
+    var names = [];
+    var tests = (state.currentRun && state.currentRun.tests) || [];
+    for (var i = 0; i < tests.length; i++) {
+      var props = tests[i].properties || [];
+      for (var p = 0; p < props.length; p++) {
+        var name = props[p].name || "";
+        if (!name || seen[name]) continue;
+        seen[name] = true;
+        names.push(name);
+      }
+    }
+    return names;
+  }
+
+  function refreshPropertySuggestions() {
+    var input = byId("property-query");
+    var box = byId("property-suggest");
+    if (!input || !box) return;
+    var names = propertySuggestions(currentPropertyNames(), input.value, input.selectionStart);
+    box.innerHTML = "";
+    if (!names.length) {
+      box.hidden = true;
+      return;
+    }
+    for (var i = 0; i < names.length; i++) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = names[i];
+      button.addEventListener("mousedown", function (event) { event.preventDefault(); });
+      button.addEventListener("click", function () { takePropertySuggestion(this.textContent); });
+      box.appendChild(button);
+    }
+    box.hidden = false;
+  }
+
+  function takePropertySuggestion(name) {
+    var input = byId("property-query");
+    if (!input) return;
+    var accepted = acceptPropertySuggestion(input.value, input.selectionStart, name);
+    input.value = accepted.text;
+    state.propertyQuery = accepted.text;
+    input.focus();
+    if (input.setSelectionRange) input.setSelectionRange(accepted.caret, accepted.caret);
+    refreshPropertySuggestions();
+    applyFilter();
+  }
+
   function applyFilter() {
     var articles = document.querySelectorAll("#tests article");
-    var shown = 0;
+    var numberShown = 0;
+    var tests = (state.currentRun && state.currentRun.tests) || [];
     for (var i = 0; i < articles.length; i++) {
+      var index = parseInt(articles[i].getAttribute("data-index"), 10);
+      var properties = tests[index] ? tests[index].properties : [];
+      var name = articles[i].getAttribute("data-name");
+      var status = articles[i].getAttribute("data-status");
+      if (testVisible(name, status, state.status, state.testNumbers)) numberShown += 1;
       var show = testVisible(
-        articles[i].getAttribute("data-name"),
-        articles[i].getAttribute("data-status"),
+        name,
+        status,
         state.status,
-        state.testNumbers
+        state.testNumbers,
+        properties,
+        state.propertyQuery
       );
-      if (show) {
-        articles[i].classList.remove("is-hidden");
-        shown += 1;
-      } else articles[i].classList.add("is-hidden");
+      if (show) articles[i].classList.remove("is-hidden");
+      else articles[i].classList.add("is-hidden");
     }
     var note = byId("test-filter-note");
-    if (!note) return;
-    if (!String(state.testNumbers || "").replace(/^\s+|\s+$/g, "")) {
-      note.textContent = "Showing all tests.";
-    } else if (!shown) {
-      note.textContent = "No tests match " + state.testNumbers + ".";
-    } else {
-      note.textContent = "Showing tests " + state.testNumbers + ".";
+    if (note) {
+      if (!String(state.testNumbers || "").replace(/^\s+|\s+$/g, "")) {
+        note.textContent = "Showing all tests.";
+      } else if (!numberShown) {
+        note.textContent = "No tests match " + state.testNumbers + ".";
+      } else {
+        note.textContent = "Showing tests " + state.testNumbers + ".";
+      }
+    }
+    var queryNote = byId("property-query-note");
+    if (queryNote) {
+      var parsed = parsePropertyQuery(state.propertyQuery);
+      queryNote.textContent = parsed.ok ? "" : "That property query is not valid, so it is not applied.";
     }
   }
 
@@ -1712,6 +1978,7 @@
     state.currentRun = run;
     for (var i = 0; i < tests.length; i++) host.appendChild(testArticle(tests[i], i));
     applyFilter();
+    refreshPropertySuggestions();
   }
 
   function attachHistogramPointer(svg) {

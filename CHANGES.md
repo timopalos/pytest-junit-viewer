@@ -1,5 +1,18 @@
 # Changes
 
+## 0.2.19
+
+The Tests section filters sit on separate rows, and a property query can narrow the list.
+
+- Test numbers are on their own row under All, Passed, Failed, Errors, and Skipped.
+- The next row is a property query, for example `odf_seconds >= 95 AND status = PASS`. Operators are `= != < <= > >=`. Both sides are compared as numbers when they are numbers, and as strings otherwise. `AND` and `OR` combine comparisons. The query applies together with the status tab and the test numbers.
+- A query that cannot be parsed shows an inline hint and leaves the list on the status tab and test numbers.
+- Typing a property name, at the start or after `AND` / `OR`, suggests names from the current run's testcase properties. Click, Tab, or Enter accepts a suggestion.
+
+### Verification
+
+- `python -m pytest`: 29 passed. It covers `odf_seconds >= 95 AND status = PASS` together with the Passed tab and test `01`, a string mismatch, `OR` with `AND` precedence, an invalid query that still shows the test, and suggestions for `od` and for `sta` after `AND`.
+
 ## 0.2.18
 
 The run control is a popup, with the newest run first.

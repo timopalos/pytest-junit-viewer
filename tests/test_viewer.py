@@ -446,6 +446,67 @@ def test_run_popup_groups_newest_day_first_and_strips_timestamp():
     assert "<select id=\"run\">" not in html
 
 
+def test_property_query_combines_with_status_and_test_numbers():
+    name = "test_reboot_sequence[pcbu63-s1-mgmt-run-01]"
+    props = [
+        {"name": "odf_seconds", "value": "95.2"},
+        {"name": "status", "value": "PASS"},
+    ]
+    query = "odf_seconds >= 95 AND status = PASS"
+    visible = {
+        "name": name,
+        "status": "passed",
+        "statusFilter": "passed",
+        "selection": "01",
+        "properties": props,
+        "query": query,
+    }
+    assert _run_page_script("testVisible", visible) is True
+    low = dict(visible)
+    low["properties"] = [
+        {"name": "odf_seconds", "value": "94.9"},
+        {"name": "status", "value": "PASS"},
+    ]
+    assert _run_page_script("testVisible", low) is False
+    other_status = dict(visible)
+    other_status["statusFilter"] = "failed"
+    assert _run_page_script("testVisible", other_status) is False
+    other_number = dict(visible)
+    other_number["selection"] = "02"
+    assert _run_page_script("testVisible", other_number) is False
+    string_miss = dict(visible)
+    string_miss["query"] = "status = pass"
+    assert _run_page_script("testVisible", string_miss) is False
+    either = dict(visible)
+    either["query"] = "status = PASS OR odf_seconds < 10 AND status = FAIL"
+    assert _run_page_script("testVisible", either) is True
+    invalid = dict(visible)
+    invalid["query"] = "odf_seconds >="
+    assert _run_page_script("testVisible", invalid) is True
+    names = ["status", "odf_seconds", "gbup.hostname"]
+    assert _run_page_script("propertySuggestions", {"names": names, "query": "od", "caret": 2}) == ["odf_seconds"]
+    typed = "odf_seconds >= 95 AND sta"
+    assert _run_page_script(
+        "propertySuggestions",
+        {"names": names, "query": typed, "caret": len(typed)},
+    ) == ["status"]
+    value_side = "odf_seconds >= 9"
+    assert _run_page_script(
+        "propertySuggestions",
+        {"names": names, "query": value_side, "caret": len(value_side)},
+    ) == []
+    accepted = _run_page_script(
+        "acceptPropertySuggestion",
+        {"query": typed, "caret": len(typed), "name": "status"},
+    )
+    assert accepted["text"] == "odf_seconds >= 95 AND status"
+    html = render_page()
+    assert html.index('data-filter="skipped"') < html.index('id="test-numbers"')
+    assert html.index('id="test-numbers"') < html.index('id="property-query"')
+    assert 'id="property-suggest"' in html
+    assert 'id="property-query-note"' in html
+
+
 def test_summary_cards_share_one_wrapping_row():
     html = render_page()
     assert ".summary, .stats" in html
@@ -862,7 +923,9 @@ else if (process.argv[2] === "testNumber") result = context.JUnitViewer.testNumb
 else if (process.argv[2] === "parseRunId") result = context.JUnitViewer.parseRunId(payload.label);
 else if (process.argv[2] === "groupRuns") result = context.JUnitViewer.groupRuns(payload.runs);
 else if (process.argv[2] === "parseTestSelection") result = context.JUnitViewer.parseTestSelection(payload.text);
-else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVisible(payload.name, payload.status, payload.statusFilter, payload.selection);
+else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVisible(payload.name, payload.status, payload.statusFilter, payload.selection, payload.properties, payload.query);
+else if (process.argv[2] === "propertySuggestions") result = context.JUnitViewer.propertySuggestions(payload.names, payload.query, payload.caret);
+else if (process.argv[2] === "acceptPropertySuggestion") result = context.JUnitViewer.acceptPropertySuggestion(payload.query, payload.caret, payload.name);
 else throw new Error("unknown operation");
 process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "histogram" ? result : JSON.stringify(result));
 """

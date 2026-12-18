@@ -103,6 +103,42 @@ p { margin: 0 0 8px; }
   align-items: center;
   margin: 8px 0 16px;
 }
+.filters { margin-bottom: 8px; }
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 8px;
+}
+.filter-row label { flex: 1 1 280px; }
+.suggest-wrap { position: relative; display: inline-block; min-width: 280px; max-width: 100%; }
+.suggest-wrap input { width: 100%; }
+.suggest {
+  position: absolute;
+  z-index: 12;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  max-height: 220px;
+  overflow: auto;
+}
+.suggest[hidden] { display: none; }
+.suggest button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--card);
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+}
+.suggest button:hover, .suggest button:focus { border-left-color: var(--measured); }
+.query-hint { color: var(--error); margin: 0 0 8px; min-height: 0; }
 button, .button, select, input[type="text"] {
   background: var(--card);
   color: var(--text);
