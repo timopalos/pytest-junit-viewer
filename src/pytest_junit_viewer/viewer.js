@@ -733,6 +733,19 @@
     return lo + t * (hi - lo);
   }
 
+  function histogramBarValue(pointerX, padLeft, plotWidth, lo, bin, binCount, whole) {
+    if (!(plotWidth > 0) || !(binCount > 0)) return lo;
+    var t = (pointerX - padLeft) / plotWidth;
+    if (t < 0) t = 0;
+    if (t > 1) t = 1;
+    var index = Math.floor(t * binCount);
+    if (index >= binCount) index = binCount - 1;
+    if (index < 0) index = 0;
+    var value = lo + bin * index;
+    if (whole) return Math.round(value);
+    return Math.round(value * 10) / 10;
+  }
+
   function histogram(values, title, scale) {
     var width = 800;
     var height = 300;
@@ -767,7 +780,8 @@
     var parts = [
       '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + label + '" data-min="' +
         escapeHtml(formatNumber(lo)) + '" data-max="' + escapeHtml(formatNumber(hi)) + '" data-lo="' + lo +
-        '" data-hi="' + hi + '" data-bin="' + escapeHtml(String(bins.bin)) + '" data-y-step="' + yAxis.step +
+        '" data-hi="' + hi + '" data-bin="' + escapeHtml(String(bins.bin)) + '" data-bin-count="' + bins.length +
+        '" data-whole="' + (valuesAreWhole(nums) ? "1" : "0") + '" data-y-step="' + yAxis.step +
         '" data-scale="' + (logScale ? "log" : "linear") + '" data-count="' + stats.count +
         '" data-pad-left="' + padL + '" data-plot-width="' + innerW + '">',
       "<title>" + label + "</title>",
@@ -872,7 +886,8 @@
     var innerW = width - padL - padR;
     var parts = [
       '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="Combined histogram" data-lo="' + lo +
-        '" data-hi="' + hi + '" data-pad-left="' + padL + '" data-plot-width="' + innerW + '" data-scale="' +
+        '" data-hi="' + hi + '" data-bin="' + template.bin + '" data-bin-count="' + template.length +
+        '" data-whole="' + (valuesAreWhole(all) ? "1" : "0") + '" data-pad-left="' + padL + '" data-plot-width="' + innerW + '" data-scale="' +
         (logScale ? "log" : "linear") + '">',
       "<title>Combined histogram</title>"
     ];
@@ -1480,6 +1495,7 @@
     histogramStats: histogramStats,
     barFraction: barFraction,
     histogramPointerValue: histogramPointerValue,
+    histogramBarValue: histogramBarValue,
     numericSeries: numericSeries,
     collectTrend: collectTrend,
     collectPropertyChanges: collectPropertyChanges,
@@ -2274,7 +2290,9 @@
     var readout = svg.querySelector(".hist-pointer");
     if (!readout) return;
     var lo = parseFloat(svg.getAttribute("data-lo"));
-    var hi = parseFloat(svg.getAttribute("data-hi"));
+    var bin = parseFloat(svg.getAttribute("data-bin"));
+    var binCount = parseInt(svg.getAttribute("data-bin-count"), 10);
+    var whole = svg.getAttribute("data-whole") === "1";
     var padLeft = parseFloat(svg.getAttribute("data-pad-left"));
     var plotWidth = parseFloat(svg.getAttribute("data-plot-width"));
     svg.addEventListener("mousemove", function (event) {
@@ -2282,7 +2300,7 @@
       if (!(rect.width > 0)) return;
       var viewWidth = 800;
       var pointerX = (event.clientX - rect.left) * (viewWidth / rect.width);
-      var value = histogramPointerValue(pointerX, padLeft, plotWidth, lo, hi);
+      var value = histogramBarValue(pointerX, padLeft, plotWidth, lo, bin, binCount, whole);
       readout.textContent = formatNumber(value);
       readout.setAttribute("x", String(pointerX));
       readout.setAttribute("visibility", "visible");

@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.28
+
+Histogram hover shows the bar's discrete value.
+
+- The label under the x-axis is the value of the bar under the pointer, not a value interpolated across the axis.
+- Non-integer histograms use the 0.1 bin. Whole-number histograms use a whole number. The same rule applies to the dynamic multi-property histograms on both tabs.
+- The label still hides when the pointer leaves. A click inside the graph still does not collapse the card.
+
+### Verification
+
+- `python -m pytest`: 34 passed. A pointer halfway across a 0.1 histogram reads the bar value 132.5, not the interpolated midpoint, and the rightmost bar reads 172.5. No regression in the earlier tests.
+
 ## 0.2.27
 
 Histogram cards start collapsed and open on a card click.

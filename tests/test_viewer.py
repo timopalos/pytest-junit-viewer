@@ -900,17 +900,26 @@ def test_histogram_reports_stats_log_scale_and_pointer_x():
     one = _run_page_script("barFraction", {"count": 1, "peak": 80, "logScale": True})
     assert one > 0.05
     assert one < 1
+    assert 'data-bin-count="' in svg
+    assert 'data-whole="0"' in svg
     assert _run_page_script(
-        "histogramPointerValue",
-        {"pointerX": 64, "padLeft": 64, "plotWidth": 700, "lo": 92.5, "hi": 172.578},
+        "histogramBarValue",
+        {"pointerX": 64, "padLeft": 64, "plotWidth": 700, "lo": 92.5, "bin": 0.1, "binCount": 801, "whole": False},
     ) == 92.5
-    assert abs(
-        _run_page_script(
-            "histogramPointerValue",
-            {"pointerX": 764, "padLeft": 64, "plotWidth": 700, "lo": 92.5, "hi": 172.578},
-        )
-        - 172.578
-    ) < 1e-9
+    middle = _run_page_script(
+        "histogramBarValue",
+        {"pointerX": 64 + 700 * 0.5, "padLeft": 64, "plotWidth": 700, "lo": 92.5, "bin": 0.1, "binCount": 801, "whole": False},
+    )
+    assert middle == 132.5
+    assert middle != (92.5 + 172.578) / 2
+    assert _run_page_script(
+        "histogramBarValue",
+        {"pointerX": 764, "padLeft": 64, "plotWidth": 700, "lo": 92.5, "bin": 0.1, "binCount": 801, "whole": False},
+    ) == 172.5
+    assert _run_page_script(
+        "histogramBarValue",
+        {"pointerX": 200, "padLeft": 64, "plotWidth": 700, "lo": 1, "bin": 4.5, "binCount": 2, "whole": True},
+    ) == 1
     html = render_page()
     assert 'id="y-scale"' in html
 
@@ -1100,6 +1109,7 @@ else if (process.argv[2] === "overlayChoices") result = context.JUnitViewer.over
 else if (process.argv[2] === "histogramStats") result = context.JUnitViewer.histogramStats(payload.values);
 else if (process.argv[2] === "barFraction") result = context.JUnitViewer.barFraction(payload.count, payload.peak, payload.logScale);
 else if (process.argv[2] === "histogramPointerValue") result = context.JUnitViewer.histogramPointerValue(payload.pointerX, payload.padLeft, payload.plotWidth, payload.lo, payload.hi);
+else if (process.argv[2] === "histogramBarValue") result = context.JUnitViewer.histogramBarValue(payload.pointerX, payload.padLeft, payload.plotWidth, payload.lo, payload.bin, payload.binCount, payload.whole);
 else if (process.argv[2] === "numericSeries") result = context.JUnitViewer.numericSeries(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "collectTrend") result = context.JUnitViewer.collectTrend(payload.runs, payload.kind, payload.value);
 else if (process.argv[2] === "collectPropertyChanges") result = context.JUnitViewer.collectPropertyChanges(payload.runs, payload.kind, payload.value);
