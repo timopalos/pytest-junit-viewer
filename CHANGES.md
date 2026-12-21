@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.33
+
+Shown properties are bold in the Properties visibility popup.
+
+- A property that is shown has a bold name. A hidden property stays in the normal weight.
+- Show and Hide still work, and the saved view merge is unchanged.
+
+### Verification
+
+- `python -m pytest`: 36 passed. A shown property is bold and a hidden property is not. No regression in the earlier tests.
+
 ## 0.2.32
 
 The y-axis button sits next to Quick query on each histogram.

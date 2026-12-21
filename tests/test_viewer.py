@@ -749,6 +749,15 @@ def test_long_property_values_crop_expand_and_show_line_feeds():
     assert "appendPropertyValue" in html
 
 
+def test_shown_property_names_are_bold_in_the_visibility_popup():
+    assert _run_page_script("propertyNameBold", {"view": {"properties": {"odf_seconds": "shown"}}, "name": "odf_seconds"}) is True
+    assert _run_page_script("propertyNameBold", {"view": {"properties": {"status": "hidden"}}, "name": "status"}) is False
+    assert _run_page_script("propertyNameBold", {"view": {"properties": {}}, "name": "status"}) is False
+    html = render_page()
+    assert "ul.property-toggles span.is-shown { font-weight: 700; }" in html
+    assert 'label.className = "is-shown"' in html
+
+
 def test_folder_prompt_and_property_visibility_popup():
     html = render_page()
     assert "This is the installed" not in html
@@ -1187,6 +1196,7 @@ else if (process.argv[2] === "collectPropertyChanges") result = context.JUnitVie
 else if (process.argv[2] === "classnamesOnRun") result = context.JUnitViewer.classnamesOnRun(payload.run);
 else if (process.argv[2] === "normalizeView") result = context.JUnitViewer.normalizeView(payload.view);
 else if (process.argv[2] === "propertyShown") result = context.JUnitViewer.propertyShown(payload.view, payload.name);
+else if (process.argv[2] === "propertyNameBold") result = context.JUnitViewer.propertyNameBold(payload.view, payload.name);
 else if (process.argv[2] === "propertyToggleLabel") result = context.JUnitViewer.propertyToggleLabel(payload.view, payload.name);
 else if (process.argv[2] === "propertyToggleNext") result = context.JUnitViewer.propertyToggleNext(payload.view, payload.name);
 else if (process.argv[2] === "propertyNames") result = context.JUnitViewer.propertyNames(payload.runs, payload.kind, payload.value);

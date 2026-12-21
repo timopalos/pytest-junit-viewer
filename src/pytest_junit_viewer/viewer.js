@@ -1413,6 +1413,10 @@
     return !!(props && props[name] === "shown");
   }
 
+  function propertyNameBold(settings, name) {
+    return propertyShown(settings, name);
+  }
+
   function propertyToggleLabel(settings, name) {
     return propertyShown(settings, name) ? "Hide" : "Show";
   }
@@ -1595,6 +1599,7 @@
     collectPropertyChanges: collectPropertyChanges,
     classnamesOnRun: classnamesOnRun,
     propertyShown: propertyShown,
+    propertyNameBold: propertyNameBold,
     propertyToggleLabel: propertyToggleLabel,
     propertyToggleNext: propertyToggleNext,
     visibleCardProperties: visibleCardProperties,
@@ -2280,6 +2285,7 @@
       var item = document.createElement("li");
       var label = document.createElement("span");
       label.textContent = names[i];
+      if (propertyNameBold(view, names[i])) label.className = "is-shown";
       item.appendChild(label);
       var button = document.createElement("button");
       button.type = "button";

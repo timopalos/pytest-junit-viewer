@@ -350,6 +350,7 @@ ul.property-toggles li {
   padding: 8px 12px;
   margin: 0 0 8px;
 }
+ul.property-toggles span.is-shown { font-weight: 700; }
 table.changes tr.changed td {
   background: rgba(255, 176, 32, 0.16);
 }
