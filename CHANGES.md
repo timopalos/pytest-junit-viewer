@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.24
+
+Long property values are cropped, and `&#10;` is shown as a line break.
+
+- Testcase properties and suite properties show the first 61 characters and `...` when the displayed value is longer than 64 characters.
+- Clicking a cropped value shows the full value. Clicking again crops it.
+- `&#10;` and a bare `&#10` are shown as a line feed. A newline already decoded from the XML stays a line break. The 64-character limit is counted after that interpretation.
+
+### Verification
+
+- `python -m pytest`: 32 passed. A 64-character value stays whole, a 65-character value is cropped at 61, `&#10;` and bare `&#10` become line feeds, the length is counted after that, and a click expands and collapses. No regression in the earlier tests.
+
 ## 0.2.23
 
 The property query fills the page width, and comparison values accept wildcards.

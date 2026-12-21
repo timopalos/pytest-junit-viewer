@@ -580,6 +580,35 @@ def test_dynamic_histogram_shares_shown_properties_on_one_axis():
     assert 'id="dynamic-close"' in html
 
 
+def test_long_property_values_crop_expand_and_show_line_feeds():
+    assert _run_page_script("propertyDisplayText", {"value": "left&#10;right"}) == "left\nright"
+    assert _run_page_script("propertyDisplayText", {"value": "left&#10right"}) == "left\nright"
+    assert _run_page_script("propertyDisplayText", {"value": "left\nright"}) == "left\nright"
+    short = "a" * 64
+    assert _run_page_script("propertyDisplayCrop", {"value": short}) == {
+        "full": short,
+        "shown": short,
+        "cropped": False,
+    }
+    long_value = "b" * 65
+    cropped = _run_page_script("propertyDisplayCrop", {"value": long_value})
+    assert cropped["cropped"] is True
+    assert cropped["shown"] == ("b" * 61) + "..."
+    assert cropped["full"] == long_value
+    interpreted = ("c" * 60) + "&#10;" + ("d" * 10)
+    after = _run_page_script("propertyDisplayCrop", {"value": interpreted})
+    assert after["full"] == ("c" * 60) + "\n" + ("d" * 10)
+    assert after["cropped"] is True
+    assert after["shown"] == ("c" * 60) + "\n" + "..."
+    opened = _run_page_script("propertyValueClick", {"expanded": False, "crop": cropped})
+    assert opened == {"text": long_value, "expanded": True}
+    closed = _run_page_script("propertyValueClick", {"expanded": True, "crop": cropped})
+    assert closed == {"text": ("b" * 61) + "...", "expanded": False}
+    html = render_page()
+    assert "white-space: pre-wrap" in html
+    assert "appendPropertyValue" in html
+
+
 def test_folder_prompt_and_property_visibility_popup():
     html = render_page()
     assert "This is the installed" not in html
@@ -1016,6 +1045,9 @@ else if (process.argv[2] === "parseTestSelection") result = context.JUnitViewer.
 else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVisible(payload.name, payload.status, payload.statusFilter, payload.selection, payload.properties, payload.query);
 else if (process.argv[2] === "propertySuggestions") result = context.JUnitViewer.propertySuggestions(payload.names, payload.query, payload.caret);
 else if (process.argv[2] === "acceptPropertySuggestion") result = context.JUnitViewer.acceptPropertySuggestion(payload.query, payload.caret, payload.name);
+else if (process.argv[2] === "propertyDisplayText") result = context.JUnitViewer.propertyDisplayText(payload.value);
+else if (process.argv[2] === "propertyDisplayCrop") result = context.JUnitViewer.propertyDisplayCrop(payload.value);
+else if (process.argv[2] === "propertyValueClick") result = context.JUnitViewer.propertyValueClick(payload.expanded, payload.crop);
 else throw new Error("unknown operation");
 process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "histogram" || process.argv[2] === "overlayHistogram" ? result : JSON.stringify(result));
 """

@@ -325,6 +325,8 @@ table.props th, table.changes th {
   color: var(--muted);
   font-weight: 600;
 }
+td.property-value { white-space: pre-wrap; }
+td.property-value.is-cropped { cursor: pointer; }
 ul.property-toggles { list-style: none; padding: 0; margin: 0; }
 ul.property-toggles li {
   display: flex;

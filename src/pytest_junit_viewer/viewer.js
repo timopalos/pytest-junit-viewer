@@ -1386,6 +1386,24 @@
     return names;
   }
 
+  function propertyDisplayText(value) {
+    return String(value == null ? "" : value)
+      .replace(/&#10;/g, "\n")
+      .replace(/&#10(?![0-9])/g, "\n");
+  }
+
+  function propertyDisplayCrop(value) {
+    var full = propertyDisplayText(value);
+    if (full.length <= 64) return { full: full, shown: full, cropped: false };
+    return { full: full, shown: full.slice(0, 61) + "...", cropped: true };
+  }
+
+  function propertyValueClick(expanded, crop) {
+    if (!crop || !crop.cropped) return { text: crop ? crop.full : "", expanded: false };
+    if (expanded) return { text: crop.shown, expanded: false };
+    return { text: crop.full, expanded: true };
+  }
+
   function normalizeView(payload) {
     var properties = {};
     var source = payload && payload.properties;
@@ -1423,6 +1441,9 @@
     parsePropertyQuery: parsePropertyQuery,
     propertySuggestions: propertySuggestions,
     acceptPropertySuggestion: acceptPropertySuggestion,
+    propertyDisplayText: propertyDisplayText,
+    propertyDisplayCrop: propertyDisplayCrop,
+    propertyValueClick: propertyValueClick,
     overlayHistogram: overlayHistogram,
     overlayChoices: overlayChoices,
     normalizeView: normalizeView
@@ -1908,7 +1929,7 @@
     for (var i = 0; i < props.length; i++) {
       var row = document.createElement("tr");
       appendCell(row, "td", props[i].name);
-      appendCell(row, "td", props[i].value);
+      appendPropertyValue(row, props[i].value);
       table.appendChild(row);
     }
     host.appendChild(table);
@@ -2014,7 +2035,7 @@
       var row = document.createElement("tr");
       var propertyName = visible[rowIndex].name;
       appendCell(row, "td", propertyName);
-      appendCell(row, "td", visible[rowIndex].value);
+      appendPropertyValue(row, visible[rowIndex].value);
       row.appendChild(visibilityButton(propertyName, propertyToggleNext(view, propertyName), propertyToggleLabel(view, propertyName)));
       table.appendChild(row);
     }
@@ -2025,6 +2046,24 @@
   function appendCell(row, tag, text) {
     var cell = document.createElement(tag);
     cell.textContent = text;
+    row.appendChild(cell);
+    return cell;
+  }
+
+  function appendPropertyValue(row, value) {
+    var cell = document.createElement("td");
+    var crop = propertyDisplayCrop(value);
+    var expanded = false;
+    cell.className = "property-value";
+    cell.textContent = crop.shown;
+    if (crop.cropped) {
+      cell.classList.add("is-cropped");
+      cell.addEventListener("click", function () {
+        var next = propertyValueClick(expanded, crop);
+        expanded = next.expanded;
+        cell.textContent = next.text;
+      });
+    }
     row.appendChild(cell);
     return cell;
   }
