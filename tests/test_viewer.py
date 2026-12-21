@@ -228,10 +228,19 @@ def test_default_test_list_is_run_01_and_number_queries_combine_with_status():
         )
     ]
     assert everything == ["beta_run-02"]
+    empty = [
+        name
+        for name, status in zip(names, statuses)
+        if _run_page_script(
+            "testVisible",
+            {"name": name, "status": status, "statusFilter": "all", "selection": ""},
+        )
+    ]
+    assert empty == names
     html = render_page()
-    assert 'id="test-numbers"' in html
-    assert 'value="01"' in html
+    assert 'id="test-numbers" type="text" value=""' in html
     assert 'id="show-all-tests"' in html
+    assert "Showing all tests." in html
 
 
 def test_upgrade_and_startup_keep_saved_view_choices(tmp_path: Path):

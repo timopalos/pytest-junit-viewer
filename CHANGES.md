@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.34
+
+The test numbers box starts empty.
+
+- An empty box shows every test. Lists, ranges, clearing the box, All tests, and the status tabs still work.
+- `1` and `01` still match `run-01` inside the brackets.
+
+### Verification
+
+- `python -m pytest`: 36 passed. The default box is empty and an empty selection shows every test. No regression in the earlier tests.
+
 ## 0.2.33
 
 Shown properties are bold in the Properties visibility popup.

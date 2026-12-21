@@ -108,7 +108,7 @@ def render_page() -> str:
 <button type="button" data-filter="skipped">Skipped</button>
 </div>
 <div class="filter-row">
-<label>Test numbers <input id="test-numbers" type="text" value="01" placeholder="01 or 1, 3-5, 10"></label>
+<label>Test numbers <input id="test-numbers" type="text" value="" placeholder="01 or 1, 3-5, 10"></label>
 <button id="show-all-tests" type="button">All tests</button>
 </div>
 <div class="filter-row property-query-row">
@@ -116,7 +116,7 @@ def render_page() -> str:
 <span class="suggest-wrap"><input id="property-query" type="text" value="" placeholder="odf_seconds &gt;= 95 AND status = PASS" autocomplete="off"><div id="property-suggest" class="suggest" hidden></div></span>
 </div>
 <p id="property-query-note" class="query-hint"></p>
-<p id="test-filter-note" class="sub">Showing tests 01. Clear the box or choose All tests to list every test. 1 and 01 match run-01 inside the test name, including names like test_reboot_sequence[pcbu63-s1-mgmt-run-01]. A property query uses = != &lt; &lt;= &gt; &gt;= with AND and OR. It applies together with the status tabs and the test numbers.</p>
+<p id="test-filter-note" class="sub">Showing all tests. Clear the box or choose All tests to list every test. 1 and 01 match run-01 inside the test name, including names like test_reboot_sequence[pcbu63-s1-mgmt-run-01]. A property query uses = != &lt; &lt;= &gt; &gt;= with AND and OR. It applies together with the status tabs and the test numbers.</p>
 <div id="tests"></div>
 </div>
 <script>
