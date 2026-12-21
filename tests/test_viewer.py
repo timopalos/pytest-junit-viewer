@@ -439,7 +439,38 @@ def test_run_popup_groups_newest_day_first_and_strips_timestamp():
     assert groups[1]["date"] == "17.12.2026"
     assert groups[1]["rows"][0]["text"] == "08:00:00 other"
     assert groups[2]["rows"][0]["text"] == "plain-folder"
+    benched = _run_page_script(
+        "groupRuns",
+        {
+            "runs": [
+                {
+                    "label": "chat.da54.fullcoldstart-20261218T132231-329d7b",
+                    "timestamp": "",
+                    "hostname": "bench",
+                },
+                {"label": "plain-folder", "timestamp": "", "hostname": ""},
+                {
+                    "label": "other-20261217T080000-bbbbbb",
+                    "timestamp": "",
+                    "hostname": "lab-2",
+                    "suiteProperties": [{"name": "bench", "value": "rack-a"}],
+                },
+            ]
+        },
+    )
+    assert benched[0]["rows"][0]["text"] == "13:22:31 chat.da54.fullcoldstart bench"
+    assert benched[1]["rows"][0]["text"] == "08:00:00 other rack-a"
+    assert benched[2]["rows"][0]["text"] == "plain-folder"
+    sample = _run_page_script("parseXml", {"text": (EVIDENCE / "2026-01-10" / "junit.xml").read_text(encoding="utf-8")})
+    assert sample["hostname"] == "bench"
+    assert _run_page_script("benchValue", {"run": {"hostname": "bench", "suiteProperties": [], "tests": []}}) == "bench"
+    assert _run_page_script(
+        "benchValue",
+        {"run": {"hostname": "bench", "suiteProperties": [{"name": "bench", "value": "rack-a"}], "tests": []}},
+    ) == "rack-a"
     html = render_page()
+    assert ".run-row.is-selected { border-color: var(--measured); font-weight: 700; }" in html
+    assert 'button.className = "run-row is-selected"' in html
     assert 'id="run-trigger"' in html
     assert 'id="run-popup"' in html
     assert 'id="run-close"' in html
@@ -1064,6 +1095,7 @@ else if (process.argv[2] === "visibleCardProperties") result = context.JUnitView
 else if (process.argv[2] === "testNumber") result = context.JUnitViewer.testNumber(payload.name);
 else if (process.argv[2] === "parseRunId") result = context.JUnitViewer.parseRunId(payload.label);
 else if (process.argv[2] === "groupRuns") result = context.JUnitViewer.groupRuns(payload.runs);
+else if (process.argv[2] === "benchValue") result = context.JUnitViewer.benchValue(payload.run);
 else if (process.argv[2] === "parseTestSelection") result = context.JUnitViewer.parseTestSelection(payload.text);
 else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVisible(payload.name, payload.status, payload.statusFilter, payload.selection, payload.properties, payload.query);
 else if (process.argv[2] === "propertySuggestions") result = context.JUnitViewer.propertySuggestions(payload.names, payload.query, payload.caret);

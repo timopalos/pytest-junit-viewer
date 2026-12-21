@@ -224,7 +224,7 @@ button:focus, select:focus, input:focus, .button:focus {
   text-align: left;
   margin: 0 0 6px;
 }
-.run-row.is-selected { border-color: var(--measured); }
+.run-row.is-selected { border-color: var(--measured); font-weight: 700; }
 #run-trigger { min-width: 220px; text-align: left; }
 article.test[data-status="passed"] { border-left-color: var(--passed); }
 article.test[data-status="failed"] { border-left-color: var(--failed); }

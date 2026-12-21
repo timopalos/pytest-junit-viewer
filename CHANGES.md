@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.26
+
+The runs popup bolds the active run and suffixes the bench.
+
+- The selected run in the popup is bold. The highlight, day dividers, newest-first order, and the `hh:mm:ss` plus name label stay.
+- The displayed run name ends with the bench value, on the popup rows and on the trigger. A property named `bench` is used when the run has one, on the suite first and then on a testcase. Otherwise the bench comes from the testsuite `hostname` attribute, which the sample evidence sets to `bench`. A run with neither keeps the name it had.
+
+### Verification
+
+- `python -m pytest`: 33 passed. The selected row is bold, hostname `bench` is suffixed, a `bench` property wins over hostname, and a run with no bench value keeps its name. No regression in the earlier tests.
+
 ## 0.2.25
 
 The histogram sections are tabs. Across runs is open first.

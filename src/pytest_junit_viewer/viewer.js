@@ -122,24 +122,26 @@
     var tree = parseTree(text);
     var doc = tree.children.length ? tree.children[0] : null;
     while (doc && (doc.name === "xml" || doc.name.charAt(0) === "?")) doc = null;
-    if (!doc) return { error: "XML has no root element", tests: [], timestamp: "", suiteSeconds: null, suiteProperties: [] };
+    if (!doc) return { error: "XML has no root element", tests: [], timestamp: "", suiteSeconds: null, suiteProperties: [], hostname: "" };
     var suites = [];
     if (doc.name === "testsuite") suites = [doc];
     else if (doc.name === "testsuites") {
       suites = childrenNamed(doc, "testsuite");
       if (!suites.length) suites = [doc];
     } else {
-      return { error: "Unsupported JUnit root <" + doc.name + ">", tests: [], timestamp: "", suiteSeconds: null, suiteProperties: [] };
+      return { error: "Unsupported JUnit root <" + doc.name + ">", tests: [], timestamp: "", suiteSeconds: null, suiteProperties: [], hostname: "" };
     }
     var tests = [];
     var timestamps = [];
     var suiteProperties = [];
     var suiteSeconds = 0;
     var sawTime = false;
+    var hostname = "";
     for (var i = 0; i < suites.length; i++) {
       var suite = suites[i];
       var stamp = (suite.attrib.timestamp || "").replace(/^\s+|\s+$/g, "");
       if (stamp) timestamps.push(stamp);
+      if (!hostname) hostname = (suite.attrib.hostname || "").replace(/^\s+|\s+$/g, "");
       if (Object.prototype.hasOwnProperty.call(suite.attrib, "time")) {
         suiteSeconds += floatAttr(suite.attrib.time);
         sawTime = true;
@@ -154,7 +156,8 @@
       tests: tests,
       timestamp: timestamps.length ? timestamps[0] : "",
       suiteSeconds: sawTime ? suiteSeconds : null,
-      suiteProperties: suiteProperties
+      suiteProperties: suiteProperties,
+      hostname: hostname
     };
   }
 
@@ -392,6 +395,7 @@
     var suiteSeconds = 0;
     var sawTime = false;
     var suiteProperties = [];
+    var hostname = "";
     for (var i = 0; i < items.length; i++) {
       paths.push(items[i].path);
       var report = parseXml(items[i].text || "");
@@ -399,6 +403,7 @@
         errors.push(items[i].path + ": " + report.error);
         continue;
       }
+      if (!hostname && report.hostname) hostname = report.hostname;
       for (var t = 0; t < report.tests.length; t++) {
         report.tests[t].source = items[i].path;
         tests.push(report.tests[t]);
@@ -422,6 +427,7 @@
       errors: errors,
       summary: summaryOf(tests, suiteSeconds),
       suiteProperties: suiteProperties,
+      hostname: hostname,
       tests: tests
     };
   }
@@ -1003,9 +1009,12 @@
       var label = list[i].label || "";
       var parsed = parseRunId(label);
       var sortKey = parsed ? parsed.sortKey : suiteSortKey(list[i].timestamp);
+      var text = parsed ? parsed.time + " " + parsed.name : label;
+      var bench = benchValue(list[i]);
+      if (bench) text += " " + bench;
       items.push({
         index: i,
-        text: parsed ? parsed.time + " " + parsed.name : label,
+        text: text,
         date: parsed ? parsed.date : suiteDate(list[i].timestamp),
         sortKey: sortKey || ""
       });
@@ -1024,6 +1033,29 @@
       groups[groups.length - 1].rows.push({ index: items[j].index, text: items[j].text });
     }
     return groups;
+  }
+
+  function propertyNamed(properties, wanted) {
+    var list = properties || [];
+    var key = String(wanted || "").toLowerCase();
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].name || "").toLowerCase() !== key) continue;
+      var value = String(list[i].value || "").replace(/^\s+|\s+$/g, "");
+      if (value) return value;
+    }
+    return "";
+  }
+
+  function benchValue(run) {
+    if (!run) return "";
+    var named = propertyNamed(run.suiteProperties, "bench");
+    if (named) return named;
+    var tests = run.tests || [];
+    for (var i = 0; i < tests.length; i++) {
+      named = propertyNamed(tests[i].properties, "bench");
+      if (named) return named;
+    }
+    return String(run.hostname || "").replace(/^\s+|\s+$/g, "");
   }
 
   function suiteDate(timestamp) {
@@ -1445,6 +1477,7 @@
     testNumber: testNumber,
     parseRunId: parseRunId,
     groupRuns: groupRuns,
+    benchValue: benchValue,
     parseTestSelection: parseTestSelection,
     testVisible: testVisible,
     parsePropertyQuery: parsePropertyQuery,
