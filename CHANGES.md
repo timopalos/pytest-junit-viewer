@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.35
+
+Quick query keeps the dashed line on the min or max outside the graph.
+
+- While Quick query is on, a pointer outside the left edge keeps the dashed line and the hover value on the minimum. Outside the right edge, both stay on the maximum.
+- A click outside the left or right edge still means an unbounded lower or upper limit.
+
+### Verification
+
+- `python -m pytest`: 36 passed. A pointer outside the left edge reads the minimum and a pointer outside the right edge reads the maximum, and the dashed line stays on that value. No regression in the earlier tests.
+
 ## 0.2.34
 
 The test numbers box starts empty.

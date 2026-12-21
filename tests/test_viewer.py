@@ -706,6 +706,16 @@ def test_histogram_quick_query_sets_range_and_unbounded_limits():
     open_low = _run_page_script("quickRangeMarks", {"session": left, "hoverValue": 95})
     assert open_low["lowOpen"] is True
     assert open_low["high"] == 95
+    assert _run_page_script(
+        "quickQueryHoverValue",
+        {"pointerX": 20, "padLeft": 64, "plotWidth": 700, "lo": 92.5, "hi": 172.578, "barValue": 92.5},
+    ) == 92.5
+    assert _run_page_script(
+        "quickQueryHoverValue",
+        {"pointerX": 780, "padLeft": 64, "plotWidth": 700, "lo": 92.5, "hi": 172.578, "barValue": 172.5},
+    ) == 172.578
+    edge = _run_page_script("quickRangeMarks", {"session": start, "hoverValue": 172.578})
+    assert edge["lines"] == [172.578]
     html = render_page()
     assert "quick-query" in html
     assert "attachQuickQuery" in html
@@ -1225,6 +1235,7 @@ else if (process.argv[2] === "histogramTabView") result = context.JUnitViewer.hi
 else if (process.argv[2] === "histogramMetricsText") result = context.JUnitViewer.histogramMetricsText(payload.values);
 else if (process.argv[2] === "histogramCardToggle") result = context.JUnitViewer.histogramCardToggle(payload.expanded, payload.insideGraph, payload.quickQueryOn);
 else if (process.argv[2] === "quickRangeMarks") result = context.JUnitViewer.quickRangeMarks(payload.session, payload.hoverValue);
+else if (process.argv[2] === "quickQueryHoverValue") result = context.JUnitViewer.quickQueryHoverValue(payload.pointerX, payload.padLeft, payload.plotWidth, payload.lo, payload.hi, payload.barValue);
 else if (process.argv[2] === "quickQueryStep") result = context.JUnitViewer.quickQueryStep(payload.session, payload.click);
 else if (process.argv[2] === "runRowSelected") result = context.JUnitViewer.runRowSelected(payload.rowIndex, payload.openedIndex);
 else throw new Error("unknown operation");

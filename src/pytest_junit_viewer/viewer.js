@@ -1520,6 +1520,12 @@
     return !expanded;
   }
 
+  function quickQueryHoverValue(pointerX, padLeft, plotWidth, lo, hi, barValue) {
+    if (pointerX < padLeft) return lo;
+    if (pointerX > padLeft + plotWidth) return hi;
+    return barValue;
+  }
+
   function quickRangeMarks(session, hoverValue) {
     var marks = { lines: [], low: null, high: null, lowOpen: false, highOpen: false };
     if (!session) return marks;
@@ -1622,6 +1628,7 @@
     runRowSelected: runRowSelected,
     quickQueryStep: quickQueryStep,
     quickRangeMarks: quickRangeMarks,
+    quickQueryHoverValue: quickQueryHoverValue,
     overlayHistogram: overlayHistogram,
     overlayChoices: overlayChoices,
     normalizeView: normalizeView
@@ -2415,6 +2422,9 @@
       var viewWidth = 800;
       var pointerX = (event.clientX - rect.left) * (viewWidth / rect.width);
       var value = histogramBarValue(pointerX, padLeft, plotWidth, lo, bin, binCount, whole);
+      if (state.quickQueryKey && state.quickQueryKey === svg.getAttribute("data-quick-key")) {
+        value = quickQueryHoverValue(pointerX, padLeft, plotWidth, lo, parseFloat(svg.getAttribute("data-hi")), value);
+      }
       readout.textContent = formatNumber(value);
       readout.setAttribute("x", String(pointerX));
       readout.setAttribute("visibility", "visible");
@@ -2556,13 +2566,7 @@
     var key = svg.getAttribute("data-quick-key");
     if (!key) return;
     if (state.quickQueryKey === key) {
-      var hover = hoverValue;
-      if (pointerX !== null) {
-        var padLeft = parseFloat(svg.getAttribute("data-pad-left"));
-        var plotWidth = parseFloat(svg.getAttribute("data-plot-width"));
-        if (pointerX < padLeft || pointerX > padLeft + plotWidth) hover = null;
-      }
-      drawQuickMarks(svg, quickRangeMarks(state.quickQuery, hover));
+      drawQuickMarks(svg, quickRangeMarks(state.quickQuery, hoverValue));
       return;
     }
     if (state.quickMarks[key]) drawQuickMarks(svg, state.quickMarks[key]);
