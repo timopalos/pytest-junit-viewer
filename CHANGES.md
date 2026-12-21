@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.25
+
+The histogram sections are tabs. Across runs is open first.
+
+- Across runs and This run share one tab view where the across-runs section was. Only the selected tab is visible.
+- Each tab keeps its own charts and its own dynamic multi-property histogram. The selected properties still apply to both.
+- Properties visibility and Log y-axis stay above the tabs, so they work for whichever tab is visible. Stats, bins, hover, and the log scale are unchanged.
+
+### Verification
+
+- `python -m pytest`: 33 passed. Across runs is selected by default, the This run panel starts hidden, and switching selects This run. No regression in the earlier tests.
+
 ## 0.2.24
 
 Long property values are cropped, and `&#10;` is shown as a line break.

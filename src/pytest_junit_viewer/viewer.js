@@ -1398,6 +1398,15 @@
     return { full: full, shown: full.slice(0, 61) + "...", cropped: true };
   }
 
+  function histogramTabView(selected) {
+    var tab = selected === "run" ? "run" : "across";
+    return {
+      selected: tab,
+      acrossSelected: tab === "across",
+      runSelected: tab === "run"
+    };
+  }
+
   function propertyValueClick(expanded, crop) {
     if (!crop || !crop.cropped) return { text: crop ? crop.full : "", expanded: false };
     if (expanded) return { text: crop.shown, expanded: false };
@@ -1444,6 +1453,7 @@
     propertyDisplayText: propertyDisplayText,
     propertyDisplayCrop: propertyDisplayCrop,
     propertyValueClick: propertyValueClick,
+    histogramTabView: histogramTabView,
     overlayHistogram: overlayHistogram,
     overlayChoices: overlayChoices,
     normalizeView: normalizeView
@@ -1452,7 +1462,7 @@
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "01", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [] };
+  var state = { status: "all", testNumbers: "01", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across" };
   var view = { properties: {} };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -2425,6 +2435,36 @@
   on(byId("property-visibility"), "click", openPropertyPopup);
   on(byId("property-close"), "click", closePropertyPopup);
   on(byId("property-backdrop"), "click", closePropertyPopup);
+  function applyHistogramTab() {
+    var view = histogramTabView(state.histogramTab);
+    state.histogramTab = view.selected;
+    var across = byId("panel-across");
+    var run = byId("panel-run");
+    if (across) across.hidden = !view.acrossSelected;
+    if (run) run.hidden = !view.runSelected;
+    var acrossTab = byId("tab-across");
+    var runTab = byId("tab-run");
+    if (acrossTab) {
+      acrossTab.setAttribute("aria-selected", view.acrossSelected ? "true" : "false");
+      if (view.acrossSelected) acrossTab.classList.add("is-active");
+      else acrossTab.classList.remove("is-active");
+    }
+    if (runTab) {
+      runTab.setAttribute("aria-selected", view.runSelected ? "true" : "false");
+      if (view.runSelected) runTab.classList.add("is-active");
+      else runTab.classList.remove("is-active");
+    }
+  }
+
+  on(byId("tab-across"), "click", function () {
+    state.histogramTab = "across";
+    applyHistogramTab();
+  });
+  on(byId("tab-run"), "click", function () {
+    state.histogramTab = "run";
+    applyHistogramTab();
+  });
+  applyHistogramTab();
   on(byId("y-scale"), "click", function () {
     state.logScale = !state.logScale;
     byId("y-scale").textContent = state.logScale ? "Linear y-axis" : "Log y-axis";

@@ -166,6 +166,9 @@ label.button.needs-folder {
   align-items: center;
   margin: 0 0 12px;
 }
+.histogram-tabs { margin: 8px 0 16px; }
+.tab-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+#panel-across[hidden], #panel-run[hidden] { display: none; }
 select, input[type="text"] { max-width: 100%; }
 input[type="text"] { min-width: 180px; }
 button:focus, select:focus, input:focus, .button:focus {

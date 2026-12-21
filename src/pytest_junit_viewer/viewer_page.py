@@ -60,7 +60,7 @@ def render_page() -> str:
 <p id="error" class="banner"></p>
 <section id="summary" class="summary" aria-label="Summary"></section>
 <section id="suite-properties" class="suite-properties"></section>
-<h2>Histograms across runs</h2>
+<section id="histogram-tabs" class="histogram-tabs">
 <div class="chart-actions">
 <button type="button" id="property-visibility" aria-haspopup="dialog" aria-expanded="false">Properties visibility</button>
 <button id="y-scale" type="button">Log y-axis</button>
@@ -75,10 +75,20 @@ def render_page() -> str:
 <div id="property-changes"></div>
 </div>
 </div>
+<div class="tab-list" role="tablist" aria-label="Histograms">
+<button type="button" id="tab-across" class="is-active" role="tab" aria-selected="true" aria-controls="panel-across">Across runs</button>
+<button type="button" id="tab-run" role="tab" aria-selected="false" aria-controls="panel-run">This run</button>
+</div>
+<div id="panel-across" role="tabpanel" aria-labelledby="tab-across">
 <p id="trend-caption" class="sub"></p>
 <div id="stats" class="summary"></div>
 <div id="dynamic-trend"></div>
 <div id="trend" class="chart"></div>
+</div>
+<div id="panel-run" role="tabpanel" aria-labelledby="tab-run" hidden>
+<div id="dynamic-run"></div>
+<div id="run-charts"></div>
+</div>
 <div id="dynamic-popup" class="run-popup" hidden>
 <div class="run-backdrop" id="dynamic-backdrop"></div>
 <div class="run-dialog" role="dialog" aria-label="Add properties">
@@ -89,9 +99,7 @@ def render_page() -> str:
 <div id="dynamic-choices"></div>
 </div>
 </div>
-<h2>This run</h2>
-<div id="dynamic-run"></div>
-<div id="run-charts"></div>
+</section>
 <h2>Tests</h2>
 <div class="filters">
 <button type="button" data-filter="all" class="is-active">All</button>

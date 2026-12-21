@@ -574,10 +574,33 @@ def test_dynamic_histogram_shares_shown_properties_on_one_axis():
     assert again == ["reachable_seconds"]
     html = render_page()
     assert html.index('id="dynamic-trend"') < html.index('id="trend"')
-    assert html.index("This run") < html.index('id="dynamic-run"')
+    assert html.index('id="tab-run"') < html.index('id="dynamic-run"')
     assert html.index('id="dynamic-run"') < html.index('id="run-charts"')
     assert 'id="dynamic-popup"' in html
     assert 'id="dynamic-close"' in html
+
+
+def test_histogram_tabs_default_to_across_runs_and_switch():
+    html = render_page()
+    assert 'id="histogram-tabs"' in html
+    assert html.index('id="histogram-tabs"') < html.index('id="tab-across"')
+    assert html.index('id="tab-across"') < html.index('id="tab-run"')
+    assert 'id="tab-across" class="is-active"' in html
+    assert 'id="panel-across"' in html
+    assert 'id="panel-run" role="tabpanel" aria-labelledby="tab-run" hidden' in html
+    assert html.index('id="panel-across"') < html.index('id="dynamic-trend"')
+    assert html.index('id="dynamic-trend"') < html.index('id="panel-run"')
+    assert html.index('id="panel-run"') < html.index('id="dynamic-run"')
+    assert html.index('id="property-visibility"') < html.index('id="tab-across"')
+    assert html.index('id="y-scale"') < html.index('id="tab-across"')
+    assert "<h2>Histograms across runs</h2>" not in html
+    assert "<h2>This run</h2>" not in html
+    default = _run_page_script("histogramTabView", {"selected": "across"})
+    assert default == {"selected": "across", "acrossSelected": True, "runSelected": False}
+    switched = _run_page_script("histogramTabView", {"selected": "run"})
+    assert switched == {"selected": "run", "acrossSelected": False, "runSelected": True}
+    assert 'state.histogramTab = "run"' in html
+    assert "applyHistogramTab" in html
 
 
 def test_long_property_values_crop_expand_and_show_line_feeds():
@@ -1048,6 +1071,7 @@ else if (process.argv[2] === "acceptPropertySuggestion") result = context.JUnitV
 else if (process.argv[2] === "propertyDisplayText") result = context.JUnitViewer.propertyDisplayText(payload.value);
 else if (process.argv[2] === "propertyDisplayCrop") result = context.JUnitViewer.propertyDisplayCrop(payload.value);
 else if (process.argv[2] === "propertyValueClick") result = context.JUnitViewer.propertyValueClick(payload.expanded, payload.crop);
+else if (process.argv[2] === "histogramTabView") result = context.JUnitViewer.histogramTabView(payload.selected);
 else throw new Error("unknown operation");
 process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "histogram" || process.argv[2] === "overlayHistogram" ? result : JSON.stringify(result));
 """
