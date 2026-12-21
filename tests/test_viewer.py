@@ -683,9 +683,25 @@ def test_histogram_quick_query_sets_range_and_unbounded_limits():
         {"session": left, "click": {"kind": "bar", "property": "odf_seconds", "value": 95}},
     )
     assert lower["query"] == "odf_seconds <= 95"
+    assert _run_page_script(
+        "histogramCardToggle",
+        {"expanded": True, "insideGraph": False, "quickQueryOn": True},
+    ) is True
+    preview = _run_page_script(
+        "quickRangeMarks",
+        {"session": first, "hoverValue": 100},
+    )
+    assert preview["low"] == 95
+    assert preview["high"] == 100
+    assert preview["lines"] == [95, 100]
+    open_low = _run_page_script("quickRangeMarks", {"session": left, "hoverValue": 95})
+    assert open_low["lowOpen"] is True
+    assert open_low["high"] == 95
     html = render_page()
     assert "quick-query" in html
     assert "attachQuickQuery" in html
+    assert 'state.quickQueryKey = ""' in html
+    assert "state.propertyQuery = next.query" in html
     visible = {
         "name": "test_reboot_sequence[pcbu63-s1-mgmt-run-01]",
         "status": "passed",
@@ -1185,7 +1201,8 @@ else if (process.argv[2] === "propertyDisplayCrop") result = context.JUnitViewer
 else if (process.argv[2] === "propertyValueClick") result = context.JUnitViewer.propertyValueClick(payload.expanded, payload.crop);
 else if (process.argv[2] === "histogramTabView") result = context.JUnitViewer.histogramTabView(payload.selected);
 else if (process.argv[2] === "histogramMetricsText") result = context.JUnitViewer.histogramMetricsText(payload.values);
-else if (process.argv[2] === "histogramCardToggle") result = context.JUnitViewer.histogramCardToggle(payload.expanded, payload.insideGraph);
+else if (process.argv[2] === "histogramCardToggle") result = context.JUnitViewer.histogramCardToggle(payload.expanded, payload.insideGraph, payload.quickQueryOn);
+else if (process.argv[2] === "quickRangeMarks") result = context.JUnitViewer.quickRangeMarks(payload.session, payload.hoverValue);
 else if (process.argv[2] === "quickQueryStep") result = context.JUnitViewer.quickQueryStep(payload.session, payload.click);
 else if (process.argv[2] === "runRowSelected") result = context.JUnitViewer.runRowSelected(payload.rowIndex, payload.openedIndex);
 else throw new Error("unknown operation");

@@ -256,6 +256,8 @@ pre {
 .histogram-card { cursor: pointer; }
 .hist-metrics { color: var(--muted); margin: 0 0 8px; }
 .quick-query { margin: 0 0 8px; }
+.quick-line { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.quick-range { fill: #f5d76e; }
 .chart svg { width: 100%; height: auto; display: block; overflow: hidden; }
 .series { fill: none; stroke: var(--measured); stroke-width: 2.5; }
 .target { fill: none; stroke: var(--target); stroke-width: 2; stroke-dasharray: 6 4; }

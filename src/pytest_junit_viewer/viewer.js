@@ -783,7 +783,8 @@
         '" data-hi="' + hi + '" data-bin="' + escapeHtml(String(bins.bin)) + '" data-bin-count="' + bins.length +
         '" data-whole="' + (valuesAreWhole(nums) ? "1" : "0") + '" data-y-step="' + yAxis.step +
         '" data-scale="' + (logScale ? "log" : "linear") + '" data-count="' + stats.count +
-        '" data-pad-left="' + padL + '" data-plot-width="' + innerW + '">',
+        '" data-pad-left="' + padL + '" data-plot-width="' + innerW + '" data-plot-top="' + padT +
+        '" data-plot-bottom="' + (padT + innerH) + '">',
       "<title>" + label + "</title>",
       '<text class="chart-label hist-stats" x="' + padL + '" y="16">count ' + stats.count +
         "   min " + escapeHtml(formatNumber(stats.min)) +
@@ -887,7 +888,8 @@
     var parts = [
       '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="Combined histogram" data-lo="' + lo +
         '" data-hi="' + hi + '" data-bin="' + template.bin + '" data-bin-count="' + template.length +
-        '" data-whole="' + (valuesAreWhole(all) ? "1" : "0") + '" data-pad-left="' + padL + '" data-plot-width="' + innerW + '" data-scale="' +
+        '" data-whole="' + (valuesAreWhole(all) ? "1" : "0") + '" data-pad-left="' + padL + '" data-plot-width="' + innerW +
+        '" data-plot-top="' + padT + '" data-plot-bottom="' + (padT + innerH) + '" data-scale="' +
         (logScale ? "log" : "linear") + '">',
       "<title>Combined histogram</title>"
     ];
@@ -1509,9 +1511,47 @@
     return String(rowIndex) === String(openedIndex);
   }
 
-  function histogramCardToggle(expanded, insideGraph) {
-    if (insideGraph) return !!expanded;
+  function histogramCardToggle(expanded, insideGraph, quickQueryOn) {
+    if (insideGraph || quickQueryOn) return !!expanded;
     return !expanded;
+  }
+
+  function quickRangeMarks(session, hoverValue) {
+    var marks = { lines: [], low: null, high: null, lowOpen: false, highOpen: false };
+    if (!session) return marks;
+    var hover = hoverValue === undefined ? null : hoverValue;
+    if (session.side === "left") {
+      marks.lowOpen = true;
+      marks.lines.push("left");
+      if (hover !== null) {
+        marks.high = hover;
+        marks.lines.push(hover);
+      }
+      return marks;
+    }
+    if (session.side === "right") {
+      marks.highOpen = true;
+      if (hover !== null) {
+        marks.low = hover;
+        marks.lines.push(hover);
+      }
+      marks.lines.push("right");
+      return marks;
+    }
+    if (session.pending !== null && session.pending !== undefined) {
+      marks.lines.push(session.pending);
+      if (hover !== null) {
+        marks.lines.push(hover);
+        marks.low = Math.min(session.pending, hover);
+        marks.high = Math.max(session.pending, hover);
+      } else {
+        marks.low = session.pending;
+        marks.high = session.pending;
+      }
+      return marks;
+    }
+    if (hover !== null) marks.lines.push(hover);
+    return marks;
   }
 
   function histogramTabView(selected) {
@@ -1576,6 +1616,7 @@
     histogramCardToggle: histogramCardToggle,
     runRowSelected: runRowSelected,
     quickQueryStep: quickQueryStep,
+    quickRangeMarks: quickRangeMarks,
     overlayHistogram: overlayHistogram,
     overlayChoices: overlayChoices,
     normalizeView: normalizeView
@@ -1584,7 +1625,7 @@
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "01", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" } };
+  var state = { status: "all", testNumbers: "01", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {} };
   var view = { properties: {} };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -2371,9 +2412,11 @@
       readout.textContent = formatNumber(value);
       readout.setAttribute("x", String(pointerX));
       readout.setAttribute("visibility", "visible");
+      previewQuickRange(svg, pointerX, value);
     });
     svg.addEventListener("mouseleave", function () {
       readout.setAttribute("visibility", "hidden");
+      previewQuickRange(svg, null, null);
     });
   }
 
@@ -2426,6 +2469,7 @@
       }
       state.quickQueryKey = key;
       state.quickQuery = { property: propertyName || "", pending: null, side: "" };
+      delete state.quickMarks[key];
       button.textContent = "Quick query on";
       button.classList.add("is-active");
       if (chart.hidden) {
@@ -2437,7 +2481,77 @@
     block.appendChild(button);
   }
 
+  function histogramValueX(svg, value) {
+    var lo = parseFloat(svg.getAttribute("data-lo"));
+    var bin = parseFloat(svg.getAttribute("data-bin"));
+    var binCount = parseInt(svg.getAttribute("data-bin-count"), 10);
+    var padLeft = parseFloat(svg.getAttribute("data-pad-left"));
+    var plotWidth = parseFloat(svg.getAttribute("data-plot-width"));
+    if (value === "left") return padLeft;
+    if (value === "right") return padLeft + plotWidth;
+    if (!(bin > 0) || !(binCount > 0) || !(plotWidth > 0)) return padLeft;
+    var index = Math.round((value - lo) / bin);
+    if (index < 0) index = 0;
+    if (index >= binCount) index = binCount - 1;
+    var slot = plotWidth / binCount;
+    return padLeft + slot * index + slot / 2;
+  }
+
+  function drawQuickMarks(svg, marks) {
+    var old = svg.querySelectorAll(".quick-line, .quick-range");
+    for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+    if (!marks) return;
+    var top = parseFloat(svg.getAttribute("data-plot-top"));
+    var bottom = parseFloat(svg.getAttribute("data-plot-bottom"));
+    var padLeft = parseFloat(svg.getAttribute("data-pad-left"));
+    var plotWidth = parseFloat(svg.getAttribute("data-plot-width"));
+    var ns = "http://www.w3.org/2000/svg";
+    if (marks.low !== null || marks.lowOpen || marks.high !== null || marks.highOpen) {
+      var x1 = marks.lowOpen ? padLeft : histogramValueX(svg, marks.low);
+      var x2 = marks.highOpen ? padLeft + plotWidth : histogramValueX(svg, marks.high);
+      if (marks.low === null && !marks.lowOpen) x1 = x2;
+      if (marks.high === null && !marks.highOpen) x2 = x1;
+      if (x1 !== null && x2 !== null && (marks.low !== null || marks.lowOpen) && (marks.high !== null || marks.highOpen)) {
+        var bar = document.createElementNS(ns, "rect");
+        bar.setAttribute("class", "quick-range");
+        bar.setAttribute("x", String(Math.min(x1, x2)));
+        bar.setAttribute("y", String(bottom + 4));
+        bar.setAttribute("width", String(Math.max(2, Math.abs(x2 - x1))));
+        bar.setAttribute("height", "6");
+        svg.appendChild(bar);
+      }
+    }
+    for (var n = 0; n < marks.lines.length; n++) {
+      var line = document.createElementNS(ns, "line");
+      var x = histogramValueX(svg, marks.lines[n]);
+      line.setAttribute("class", "quick-line");
+      line.setAttribute("x1", String(x));
+      line.setAttribute("x2", String(x));
+      line.setAttribute("y1", String(top));
+      line.setAttribute("y2", String(bottom));
+      svg.appendChild(line);
+    }
+  }
+
+  function previewQuickRange(svg, pointerX, hoverValue) {
+    var key = svg.getAttribute("data-quick-key");
+    if (!key) return;
+    if (state.quickQueryKey === key) {
+      var hover = hoverValue;
+      if (pointerX !== null) {
+        var padLeft = parseFloat(svg.getAttribute("data-pad-left"));
+        var plotWidth = parseFloat(svg.getAttribute("data-plot-width"));
+        if (pointerX < padLeft || pointerX > padLeft + plotWidth) hover = null;
+      }
+      drawQuickMarks(svg, quickRangeMarks(state.quickQuery, hover));
+      return;
+    }
+    if (state.quickMarks[key]) drawQuickMarks(svg, state.quickMarks[key]);
+  }
+
   function attachQuickQuery(svg, key, fallbackProperty) {
+    svg.setAttribute("data-quick-key", key);
+    if (state.quickMarks[key]) drawQuickMarks(svg, state.quickMarks[key]);
     svg.addEventListener("click", function (event) {
       if (state.quickQueryKey !== key) return;
       var rect = svg.getBoundingClientRect();
@@ -2468,11 +2582,39 @@
       }
       var next = quickQueryStep(state.quickQuery, click);
       state.quickQuery = { property: next.property, pending: next.pending, side: next.side };
-      if (!next.query) return;
+      if (!next.query) {
+        drawQuickMarks(svg, quickRangeMarks(state.quickQuery, click.kind === "bar" ? click.value : null));
+        return;
+      }
+      var finished = { lines: [], low: null, high: null, lowOpen: false, highOpen: false };
+      if (next.query.indexOf(">=") >= 0 && next.query.indexOf("<=") >= 0) {
+        var andAt = next.query.indexOf(" AND ");
+        finished.low = parseFloat(next.query.slice(next.query.indexOf(">=") + 2, andAt));
+        finished.high = parseFloat(next.query.slice(next.query.lastIndexOf("<=") + 2));
+        finished.lines = [finished.low, finished.high];
+      } else if (next.query.indexOf(">=") >= 0) {
+        finished.low = parseFloat(next.query.slice(next.query.indexOf(">=") + 2));
+        finished.highOpen = true;
+        finished.lines = [finished.low, "right"];
+      } else {
+        finished.high = parseFloat(next.query.slice(next.query.indexOf("<=") + 2));
+        finished.lowOpen = true;
+        finished.lines = ["left", finished.high];
+      }
+      state.quickMarks[key] = finished;
+      drawQuickMarks(svg, finished);
       state.propertyQuery = next.query;
       var input = byId("property-query");
       if (input) input.value = next.query;
       applyFilter();
+      state.quickQueryKey = "";
+      state.quickQuery = { property: "", pending: null, side: "" };
+      var card = svg.parentNode && svg.parentNode.parentNode;
+      var button = card && card.querySelector ? card.querySelector(".quick-query") : null;
+      if (button) {
+        button.textContent = "Quick query";
+        button.classList.remove("is-active");
+      }
     });
   }
 
@@ -2489,7 +2631,7 @@
         if (node === chart || (node.tagName && node.tagName.toLowerCase() === "button")) return;
         node = node.parentNode;
       }
-      var next = histogramCardToggle(!chart.hidden, false);
+      var next = histogramCardToggle(!chart.hidden, false, state.quickQueryKey === key);
       chart.hidden = !next;
       if (next) {
         state.expandedHistograms[key] = true;

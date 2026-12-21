@@ -1,5 +1,18 @@
 # Changes
 
+## 0.2.31
+
+Quick query shows the range on the histogram and then turns itself off.
+
+- While Quick query is on, a click on the card does not collapse the graph.
+- Hover still uses the bar's discrete value. A dashed line follows the pointer, and a click fixes a dashed line on that value.
+- A yellow bar on the x-axis marks the range between the lines. An unbounded side runs to that end of the axis.
+- The range rules are unchanged. After the second click that completes the range, Quick query turns off. The query stays in the property query box and stays applied to the tests list.
+
+### Verification
+
+- `python -m pytest`: 35 passed. A card click leaves the graph open while Quick query is on, the live range marks follow the hover value, and the completed query still filters the tests. No regression in the earlier tests.
+
 ## 0.2.30
 
 The runs popup bolds the run that is open.
