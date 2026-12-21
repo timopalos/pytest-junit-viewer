@@ -625,6 +625,10 @@ def test_dynamic_histogram_shares_shown_properties_on_one_axis():
     assert html.index('id="dynamic-run"') < html.index('id="run-charts"')
     assert 'id="dynamic-popup"' in html
     assert 'id="dynamic-close"' in html
+    add_handler = html.split("state.dynamicProperties.push(this.textContent);", 1)[1][:80]
+    assert "closeDynamicPopup()" not in add_handler
+    assert "render();" in add_handler
+    assert "openDynamicPopup();" in add_handler
 
 
 def test_histogram_tabs_default_to_across_runs_and_switch():

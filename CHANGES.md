@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.40
+
+Adding a property leaves the + popup open.
+
+- Choosing a property adds it to the histogram and refreshes the popup. A property already added is no longer offered.
+- The popup closes with Close, a click outside the popup, or Escape.
+
+### Verification
+
+- `python -m pytest`: 37 passed. Adding a property reopens the popup instead of closing it. No regression in the earlier tests.
+
 ## 0.2.39
 
 Histogram tools share one row and hide while the card is collapsed.

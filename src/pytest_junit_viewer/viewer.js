@@ -2896,8 +2896,8 @@
       button.textContent = choices[i];
       button.addEventListener("click", function () {
         state.dynamicProperties.push(this.textContent);
-        closeDynamicPopup();
         render();
+        openDynamicPopup();
       });
       list.appendChild(button);
     }
