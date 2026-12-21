@@ -471,6 +471,13 @@ def test_run_popup_groups_newest_day_first_and_strips_timestamp():
     html = render_page()
     assert ".run-row.is-selected { border-color: var(--measured); font-weight: 700; }" in html
     assert 'button.className = "run-row is-selected"' in html
+    top = groups[0]["rows"][0]["index"]
+    opened = groups[1]["rows"][0]["index"]
+    assert top != opened
+    assert _run_page_script("runRowSelected", {"rowIndex": opened, "openedIndex": opened}) is True
+    assert _run_page_script("runRowSelected", {"rowIndex": top, "openedIndex": opened}) is False
+    assert "function markSelectedRun()" in html
+    assert "markSelectedRun();" in html
     assert 'id="run-trigger"' in html
     assert 'id="run-popup"' in html
     assert 'id="run-close"' in html
@@ -1180,6 +1187,7 @@ else if (process.argv[2] === "histogramTabView") result = context.JUnitViewer.hi
 else if (process.argv[2] === "histogramMetricsText") result = context.JUnitViewer.histogramMetricsText(payload.values);
 else if (process.argv[2] === "histogramCardToggle") result = context.JUnitViewer.histogramCardToggle(payload.expanded, payload.insideGraph);
 else if (process.argv[2] === "quickQueryStep") result = context.JUnitViewer.quickQueryStep(payload.session, payload.click);
+else if (process.argv[2] === "runRowSelected") result = context.JUnitViewer.runRowSelected(payload.rowIndex, payload.openedIndex);
 else throw new Error("unknown operation");
 process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "histogram" || process.argv[2] === "overlayHistogram" ? result : JSON.stringify(result));
 """

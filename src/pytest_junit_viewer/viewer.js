@@ -1505,6 +1505,10 @@
     return next;
   }
 
+  function runRowSelected(rowIndex, openedIndex) {
+    return String(rowIndex) === String(openedIndex);
+  }
+
   function histogramCardToggle(expanded, insideGraph) {
     if (insideGraph) return !!expanded;
     return !expanded;
@@ -1570,6 +1574,7 @@
     histogramTabView: histogramTabView,
     histogramMetricsText: histogramMetricsText,
     histogramCardToggle: histogramCardToggle,
+    runRowSelected: runRowSelected,
     quickQueryStep: quickQueryStep,
     overlayHistogram: overlayHistogram,
     overlayChoices: overlayChoices,
@@ -1707,11 +1712,12 @@
         button.className = "run-row";
         button.setAttribute("data-run-index", String(row.index));
         button.textContent = row.text;
-        if (String(row.index) === chosen) button.className = "run-row is-selected";
+        if (runRowSelected(row.index, chosen)) button.className = "run-row is-selected";
         button.addEventListener("click", function () {
           var index = this.getAttribute("data-run-index");
           if (input) input.value = index;
           if (trigger) trigger.textContent = this.textContent;
+          markSelectedRun();
           closeRunPopup();
           fillTypes();
           render();
@@ -1721,10 +1727,20 @@
     }
   }
 
+  function markSelectedRun() {
+    var opened = byId("run") ? byId("run").value : "";
+    var rows = document.querySelectorAll("#run-list .run-row");
+    for (var i = 0; i < rows.length; i++) {
+      if (runRowSelected(rows[i].getAttribute("data-run-index"), opened)) rows[i].className = "run-row is-selected";
+      else rows[i].className = "run-row";
+    }
+  }
+
   function openRunPopup() {
     var popup = byId("run-popup");
     var trigger = byId("run-trigger");
     if (!popup) return;
+    markSelectedRun();
     popup.hidden = false;
     if (trigger) trigger.setAttribute("aria-expanded", "true");
   }

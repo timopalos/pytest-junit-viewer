@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.30
+
+The runs popup bolds the run that is open.
+
+- The bold row and the selected highlight follow the opened run, including when the popup is opened again after a different run was selected.
+- The newest run stays at the top of the list. Day dividers, the time plus name label, and the bench suffix are unchanged.
+
+### Verification
+
+- `python -m pytest`: 35 passed. The opened run is marked selected and the top row is not, when those are different runs. No regression in the earlier tests.
+
 ## 0.2.29
 
 Each histogram has a Quick query button.
