@@ -1,5 +1,18 @@
 # Changes
 
+## 0.2.38
+
+The y-axis button is a square that shows the scale a click will switch to.
+
+- The button is square and the same height as the other tool icons.
+- The label is two lines: the scale name, then `y-axis`.
+- While the chart is linear, the button shows `LOG` over `y-axis`. While the chart is log, it shows `LIN` over `y-axis`.
+- The accessible name and title stay `Log y-axis` or `Linear y-axis`. A click still toggles the shared scale and does not collapse the card.
+
+### Verification
+
+- `python -m pytest`: 37 passed. The button shows the scale a click will switch to, on two lines, in a square the same height as the other tool icons. No regression in the earlier tests.
+
 ## 0.2.37
 
 Tool buttons are rectangular icons, and Zoom appears only after a range is selected.

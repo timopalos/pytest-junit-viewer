@@ -267,9 +267,15 @@ button.tool-icon, label.button.tool-icon {
 }
 label.button.needs-folder.tool-icon { color: #1a1400; }
 button.y-scale {
+  width: 41.19px;
   height: 41.19px;
-  min-width: 52px;
-  padding: 0 10px;
+  padding: 2px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  font-size: 11px;
 }
 button.zoom-tool[hidden] { display: none; }
 button.zoom-tool {

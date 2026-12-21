@@ -2625,7 +2625,7 @@
     button.type = "button";
     button.className = "y-scale";
     var scaleLabel = state.logScale ? "Linear y-axis" : "Log y-axis";
-    button.textContent = state.logScale ? "LOG y" : "LIN y";
+    button.innerHTML = "<span>" + (state.logScale ? "LIN" : "LOG") + "</span><span>y-axis</span>";
     button.setAttribute("aria-label", scaleLabel);
     button.setAttribute("title", scaleLabel);
     button.addEventListener("click", function () {
