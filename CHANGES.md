@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.32
+
+The y-axis button sits next to Quick query on each histogram.
+
+- Each histogram card has **Log y-axis** beside **Quick query**. The button above the tabs is gone.
+- The scale stays shared. Changing it on one card updates every histogram.
+- **Properties visibility** stays above the tabs. A click on the y-axis button does not expand or collapse the card.
+
+### Verification
+
+- `python -m pytest`: 35 passed. The y-axis button is created next to Quick query and is no longer above the tabs. No regression in the earlier tests.
+
 ## 0.2.31
 
 Quick query shows the range on the histogram and then turns itself off.

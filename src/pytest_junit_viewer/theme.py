@@ -255,7 +255,7 @@ pre {
 .chart[hidden] { display: none; }
 .histogram-card { cursor: pointer; }
 .hist-metrics { color: var(--muted); margin: 0 0 8px; }
-.quick-query { margin: 0 0 8px; }
+.quick-query, .y-scale { margin: 0 8px 8px 0; }
 .quick-line { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .quick-range { fill: #f5d76e; }
 .chart svg { width: 100%; height: auto; display: block; overflow: hidden; }

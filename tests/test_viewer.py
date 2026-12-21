@@ -630,7 +630,7 @@ def test_histogram_tabs_default_to_across_runs_and_switch():
     assert html.index('id="dynamic-trend"') < html.index('id="panel-run"')
     assert html.index('id="panel-run"') < html.index('id="dynamic-run"')
     assert html.index('id="property-visibility"') < html.index('id="tab-across"')
-    assert html.index('id="y-scale"') < html.index('id="tab-across"')
+    assert 'id="y-scale"' not in html
     assert "<h2>Histograms across runs</h2>" not in html
     assert "<h2>This run</h2>" not in html
     default = _run_page_script("histogramTabView", {"selected": "across"})
@@ -756,7 +756,7 @@ def test_folder_prompt_and_property_visibility_popup():
     assert "No evidence folder" not in html
     assert 'class="button needs-folder"' in html
     assert "#f5d76e" in html
-    assert html.index('id="property-visibility"') < html.index('id="y-scale"')
+    assert 'id="property-visibility"' in html
     assert "Properties visibility" in html
     assert 'id="property-popup"' in html
     assert 'id="property-close"' in html
@@ -989,7 +989,10 @@ def test_histogram_reports_stats_log_scale_and_pointer_x():
         {"pointerX": 200, "padLeft": 64, "plotWidth": 700, "lo": 1, "bin": 4.5, "binCount": 2, "whole": True},
     ) == 1
     html = render_page()
-    assert 'id="y-scale"' in html
+    assert 'id="y-scale"' not in html
+    assert "addScaleButton" in html
+    assert html.index("addQuickQueryButton(block, chart, scope + \":\" + series[i].name") < html.index("addScaleButton(block)")
+    assert 'button.className = "y-scale"' in html
 
 
 def test_decimal_histogram_bins_at_a_tenth_and_spaces_y_labels():

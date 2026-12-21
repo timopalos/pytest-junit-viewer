@@ -63,7 +63,6 @@ def render_page() -> str:
 <section id="histogram-tabs" class="histogram-tabs">
 <div class="chart-actions">
 <button type="button" id="property-visibility" aria-haspopup="dialog" aria-expanded="false">Properties visibility</button>
-<button id="y-scale" type="button">Log y-axis</button>
 </div>
 <div id="property-popup" class="run-popup" hidden>
 <div class="run-backdrop" id="property-backdrop"></div>

@@ -2444,6 +2444,7 @@
       block.appendChild(title);
       block.appendChild(metrics);
       addQuickQueryButton(block, chart, scope + ":" + series[i].name, series[i].name);
+      addScaleButton(block);
       block.appendChild(chart);
       bindHistogramCard(block, chart, scope + ":" + series[i].name);
       host.appendChild(block);
@@ -2477,6 +2478,18 @@
         state.expandedHistograms[key] = true;
         block.classList.add("is-expanded");
       }
+    });
+    block.appendChild(button);
+  }
+
+  function addScaleButton(block) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "y-scale";
+    button.textContent = state.logScale ? "Linear y-axis" : "Log y-axis";
+    button.addEventListener("click", function () {
+      state.logScale = !state.logScale;
+      render();
     });
     block.appendChild(button);
   }
@@ -2701,6 +2714,7 @@
       }
       block.appendChild(legend);
       addQuickQueryButton(block, chart, scope + ":dynamic", plotted[0].name);
+      addScaleButton(block);
       block.appendChild(chart);
       bindHistogramCard(block, chart, scope + ":dynamic");
     }
@@ -2849,11 +2863,6 @@
     applyHistogramTab();
   });
   applyHistogramTab();
-  on(byId("y-scale"), "click", function () {
-    state.logScale = !state.logScale;
-    byId("y-scale").textContent = state.logScale ? "Linear y-axis" : "Log y-axis";
-    render();
-  });
   on(byId("run"), "change", function () {
     fillTypes();
     render();
