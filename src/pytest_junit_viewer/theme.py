@@ -252,6 +252,9 @@ pre {
   overflow: auto;
 }
 .chart { width: 100%; margin: 0 0 12px; }
+.chart[hidden] { display: none; }
+.histogram-card { cursor: pointer; }
+.hist-metrics { color: var(--muted); margin: 0 0 8px; }
 .chart svg { width: 100%; height: auto; display: block; overflow: hidden; }
 .series { fill: none; stroke: var(--measured); stroke-width: 2.5; }
 .target { fill: none; stroke: var(--target); stroke-width: 2; stroke-dasharray: 6 4; }

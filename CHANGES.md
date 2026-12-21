@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.27
+
+Histogram cards start collapsed and open on a card click.
+
+- Each histogram on Across runs and This run, including the dynamic multi-property histograms, starts with the property name and the count, min, max, stdev, and average. The bar graph is hidden.
+- Clicking the card shows the bar graph. Clicking the card again hides it.
+- A click inside the bar graph does not expand or collapse the card. Hover and the rest of the graph behavior stay as they were.
+
+### Verification
+
+- `python -m pytest`: 34 passed. The metrics line includes count, min, max, stdev, and average. A card click expands and collapses, and a click inside the graph leaves the card as it is. No regression in the earlier tests.
+
 ## 0.2.26
 
 The runs popup bolds the active run and suffixes the bench.

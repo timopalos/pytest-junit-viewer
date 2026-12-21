@@ -634,6 +634,24 @@ def test_histogram_tabs_default_to_across_runs_and_switch():
     assert "applyHistogramTab" in html
 
 
+def test_histogram_cards_start_collapsed_and_ignore_graph_clicks():
+    metrics = _run_page_script("histogramMetricsText", {"values": [1, 2, 3]})
+    assert metrics.startswith("count 3")
+    assert "min 1" in metrics
+    assert "max 3" in metrics
+    assert "stdev " in metrics
+    assert "average 2" in metrics
+    assert _run_page_script("histogramCardToggle", {"expanded": False, "insideGraph": False}) is True
+    assert _run_page_script("histogramCardToggle", {"expanded": True, "insideGraph": False}) is False
+    assert _run_page_script("histogramCardToggle", {"expanded": True, "insideGraph": True}) is True
+    assert _run_page_script("histogramCardToggle", {"expanded": False, "insideGraph": True}) is False
+    html = render_page()
+    assert "chart.hidden = !expanded" in html
+    assert "event.stopPropagation()" in html
+    assert "histogram-card" in html
+    assert ".chart[hidden] { display: none; }" in html
+
+
 def test_long_property_values_crop_expand_and_show_line_feeds():
     assert _run_page_script("propertyDisplayText", {"value": "left&#10;right"}) == "left\nright"
     assert _run_page_script("propertyDisplayText", {"value": "left&#10right"}) == "left\nright"
@@ -1104,6 +1122,8 @@ else if (process.argv[2] === "propertyDisplayText") result = context.JUnitViewer
 else if (process.argv[2] === "propertyDisplayCrop") result = context.JUnitViewer.propertyDisplayCrop(payload.value);
 else if (process.argv[2] === "propertyValueClick") result = context.JUnitViewer.propertyValueClick(payload.expanded, payload.crop);
 else if (process.argv[2] === "histogramTabView") result = context.JUnitViewer.histogramTabView(payload.selected);
+else if (process.argv[2] === "histogramMetricsText") result = context.JUnitViewer.histogramMetricsText(payload.values);
+else if (process.argv[2] === "histogramCardToggle") result = context.JUnitViewer.histogramCardToggle(payload.expanded, payload.insideGraph);
 else throw new Error("unknown operation");
 process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "histogram" || process.argv[2] === "overlayHistogram" ? result : JSON.stringify(result));
 """

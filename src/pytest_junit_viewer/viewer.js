@@ -1430,6 +1430,21 @@
     return { full: full, shown: full.slice(0, 61) + "...", cropped: true };
   }
 
+  function histogramMetricsText(values) {
+    var stats = histogramStats(values);
+    if (!stats.count) return "";
+    return "count " + stats.count +
+      "   min " + formatNumber(stats.min) +
+      "   max " + formatNumber(stats.max) +
+      "   stdev " + formatNumber(stats.stdev) +
+      "   average " + formatNumber(stats.average);
+  }
+
+  function histogramCardToggle(expanded, insideGraph) {
+    if (insideGraph) return !!expanded;
+    return !expanded;
+  }
+
   function histogramTabView(selected) {
     var tab = selected === "run" ? "run" : "across";
     return {
@@ -1487,6 +1502,8 @@
     propertyDisplayCrop: propertyDisplayCrop,
     propertyValueClick: propertyValueClick,
     histogramTabView: histogramTabView,
+    histogramMetricsText: histogramMetricsText,
+    histogramCardToggle: histogramCardToggle,
     overlayHistogram: overlayHistogram,
     overlayChoices: overlayChoices,
     normalizeView: normalizeView
@@ -1495,7 +1512,7 @@
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "01", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across" };
+  var state = { status: "all", testNumbers: "01", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {} };
   var view = { properties: {} };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -2275,27 +2292,57 @@
     });
   }
 
-  function drawHistograms(host, series) {
+  function drawHistograms(host, series, scope) {
     host.innerHTML = "";
     var drawn = 0;
     for (var i = 0; i < series.length; i++) {
       if (isHidden(series[i].name)) continue;
       if (!series[i].values.length) continue;
       var block = document.createElement("div");
-      block.className = "panel";
+      block.className = "panel histogram-card";
       var title = document.createElement("h3");
       title.textContent = series[i].name;
+      var metrics = document.createElement("p");
+      metrics.className = "hist-metrics";
+      metrics.textContent = histogramMetricsText(series[i].values);
       var chart = document.createElement("div");
       chart.className = "chart";
       chart.innerHTML = histogram(series[i].values, series[i].name, state.logScale ? "log" : "linear");
       var svg = chart.querySelector("svg");
       if (svg) attachHistogramPointer(svg);
       block.appendChild(title);
+      block.appendChild(metrics);
       block.appendChild(chart);
+      bindHistogramCard(block, chart, scope + ":" + series[i].name);
       host.appendChild(block);
       drawn += 1;
     }
     if (!drawn) host.textContent = "No numeric property values for this classname.";
+  }
+
+  function bindHistogramCard(block, chart, key) {
+    var expanded = !!state.expandedHistograms[key];
+    chart.hidden = !expanded;
+    if (expanded) block.classList.add("is-expanded");
+    chart.addEventListener("click", function (event) {
+      event.stopPropagation();
+    });
+    block.addEventListener("click", function (event) {
+      var node = event.target;
+      while (node && node !== block) {
+        if (node === chart || (node.tagName && node.tagName.toLowerCase() === "button")) return;
+        node = node.parentNode;
+      }
+      var next = histogramCardToggle(!chart.hidden, false);
+      chart.hidden = !next;
+      if (next) {
+        state.expandedHistograms[key] = true;
+        block.classList.add("is-expanded");
+      } else {
+        delete state.expandedHistograms[key];
+        block.classList.remove("is-expanded");
+      }
+    });
   }
 
   function seriesColor(name) {
@@ -2313,7 +2360,8 @@
     if (!host) return;
     host.innerHTML = "";
     var block = document.createElement("div");
-    block.className = "panel dynamic-histogram";
+    block.className = "panel dynamic-histogram histogram-card";
+    var scope = host.id === "dynamic-run" ? "run" : "across";
     var picks = document.createElement("div");
     picks.className = "dynamic-picks";
     var add = document.createElement("button");
@@ -2342,7 +2390,7 @@
         var swatch = document.createElement("span");
         swatch.style.background = plotted[p].color;
         entry.appendChild(swatch);
-        entry.appendChild(document.createTextNode(plotted[p].name));
+        entry.appendChild(document.createTextNode(plotted[p].name + "  " + histogramMetricsText(plotted[p].values)));
         legend.appendChild(entry);
       }
       var chart = document.createElement("div");
@@ -2352,6 +2400,7 @@
       if (svg) attachHistogramPointer(svg);
       block.appendChild(legend);
       block.appendChild(chart);
+      bindHistogramCard(block, chart, scope + ":dynamic");
     }
     host.appendChild(block);
   }
@@ -2432,11 +2481,11 @@
     renderStats(trendPoints);
     var across = numericSeries(runs, sel && sel.kind, sel && sel.value);
     renderDynamicHistogram(byId("dynamic-trend"), across);
-    drawHistograms(byId("trend"), across);
+    drawHistograms(byId("trend"), across, "across");
     renderPropertyChanges(runs, sel && sel.kind, sel && sel.value);
     var current = numericSeries([run], sel && sel.kind, sel && sel.value);
     renderDynamicHistogram(byId("dynamic-run"), current);
-    drawHistograms(byId("run-charts"), current);
+    drawHistograms(byId("run-charts"), current, "run");
     renderTests(run);
   }
 
