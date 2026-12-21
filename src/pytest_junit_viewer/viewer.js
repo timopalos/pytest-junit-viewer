@@ -746,7 +746,40 @@
     return Math.round(value * 10) / 10;
   }
 
-  function histogram(values, title, scale) {
+  function dataExtent(values) {
+    var lo = null;
+    var hi = null;
+    for (var i = 0; i < (values || []).length; i++) {
+      if (typeof values[i] !== "number" || values[i] !== values[i]) continue;
+      if (lo === null || values[i] < lo) lo = values[i];
+      if (hi === null || values[i] > hi) hi = values[i];
+    }
+    if (lo === null) return null;
+    return { lo: lo, hi: hi };
+  }
+
+  function histogramZoomRange(marks, dataLo, dataHi) {
+    if (!marks) return null;
+    var lo = marks.lowOpen ? dataLo : marks.low;
+    var hi = marks.highOpen ? dataHi : marks.high;
+    if (typeof lo !== "number" || typeof hi !== "number" || hi < lo) return null;
+    return { lo: lo, hi: hi };
+  }
+
+  function nextHistogramZoom(zoomed, hasRange) {
+    if (zoomed) return false;
+    return !!hasRange;
+  }
+
+  function valuesInRange(values, lo, hi) {
+    var kept = [];
+    for (var i = 0; i < values.length; i++) {
+      if (values[i] >= lo && values[i] <= hi) kept.push(values[i]);
+    }
+    return kept;
+  }
+
+  function histogram(values, title, scale, range) {
     var width = 800;
     var height = 300;
     var padL = 48;
@@ -768,6 +801,15 @@
     for (var n = 1; n < nums.length; n++) {
       if (nums[n] < lo) lo = nums[n];
       if (nums[n] > hi) hi = nums[n];
+    }
+    if (range && typeof range.lo === "number" && typeof range.hi === "number") {
+      lo = range.lo;
+      hi = range.hi;
+      nums = valuesInRange(nums, lo, hi);
+      if (!nums.length) {
+        return '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + label + '">' +
+          '<text class="chart-label" x="24" y="40">No numeric values for this histogram.</text></svg>';
+      }
     }
     var bins = histogramCounts(nums, lo, hi);
     var peak = 1;
@@ -828,7 +870,7 @@
     return choices;
   }
 
-  function overlayHistogram(series, scale) {
+  function overlayHistogram(series, scale, range) {
     var width = 800;
     var height = 300;
     var padL = 48;
@@ -862,6 +904,16 @@
     for (var a = 1; a < all.length; a++) {
       if (all[a] < lo) lo = all[a];
       if (all[a] > hi) hi = all[a];
+    }
+    if (range && typeof range.lo === "number" && typeof range.hi === "number") {
+      lo = range.lo;
+      hi = range.hi;
+      all = valuesInRange(all, lo, hi);
+      for (var s = 0; s < lists.length; s++) lists[s].values = valuesInRange(lists[s].values, lo, hi);
+      if (!all.length) {
+        return '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="Combined histogram">' +
+          '<text class="chart-label" x="24" y="40">No numeric values for this histogram.</text></svg>';
+      }
     }
     var template = histogramCounts(all, lo, hi);
     var counts = [];
@@ -1596,6 +1648,8 @@
     parseXml: parseXml,
     svgChart: svgChart,
     histogram: histogram,
+    histogramZoomRange: histogramZoomRange,
+    nextHistogramZoom: nextHistogramZoom,
     histogramStats: histogramStats,
     barFraction: barFraction,
     histogramPointerValue: histogramPointerValue,
@@ -1637,7 +1691,7 @@
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {} };
+  var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {} };
   var view = { properties: {} };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -2451,7 +2505,7 @@
       metrics.textContent = histogramMetricsText(series[i].values);
       var chart = document.createElement("div");
       chart.className = "chart";
-      chart.innerHTML = histogram(series[i].values, series[i].name, state.logScale ? "log" : "linear");
+      chart.innerHTML = histogram(series[i].values, series[i].name, state.logScale ? "log" : "linear", zoomRangeFor(scope + ":" + series[i].name, series[i].values));
       var svg = chart.querySelector("svg");
       if (svg) {
         attachHistogramPointer(svg);
@@ -2461,6 +2515,7 @@
       block.appendChild(metrics);
       addQuickQueryButton(block, chart, scope + ":" + series[i].name, series[i].name);
       addScaleButton(block);
+      addZoomButton(block, scope + ":" + series[i].name);
       block.appendChild(chart);
       bindHistogramCard(block, chart, scope + ":" + series[i].name);
       host.appendChild(block);
@@ -2494,6 +2549,32 @@
         state.expandedHistograms[key] = true;
         block.classList.add("is-expanded");
       }
+    });
+    block.appendChild(button);
+  }
+
+  function zoomRangeFor(key, values) {
+    if (!state.zoomedHistograms[key]) return null;
+    var extent = dataExtent(values);
+    if (!extent) return null;
+    return histogramZoomRange(state.quickMarks[key], extent.lo, extent.hi);
+  }
+
+  function addZoomButton(block, key) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "zoom-tool";
+    button.setAttribute("aria-label", "Zoom");
+    button.setAttribute("title", "Zoom");
+    if (state.zoomedHistograms[key]) button.classList.add("is-active");
+    button.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2"></circle><line x1="14.5" y1="14.5" x2="20" y2="20" stroke="currentColor" stroke-width="2"></line></svg>';
+    button.addEventListener("click", function () {
+      var was = !!state.zoomedHistograms[key];
+      var zoomed = nextHistogramZoom(was, !!state.quickMarks[key]);
+      if (zoomed === was) return;
+      if (zoomed) state.zoomedHistograms[key] = true;
+      else delete state.zoomedHistograms[key];
+      render();
     });
     block.appendChild(button);
   }
@@ -2716,7 +2797,9 @@
       }
       var chart = document.createElement("div");
       chart.className = "chart";
-      chart.innerHTML = overlayHistogram(plotted, state.logScale ? "log" : "linear");
+      var overlayValues = [];
+      for (var ov = 0; ov < plotted.length; ov++) overlayValues = overlayValues.concat(plotted[ov].values);
+      chart.innerHTML = overlayHistogram(plotted, state.logScale ? "log" : "linear", zoomRangeFor(scope + ":dynamic", overlayValues));
       var svg = chart.querySelector("svg");
       if (svg) {
         attachHistogramPointer(svg);
@@ -2725,6 +2808,7 @@
       block.appendChild(legend);
       addQuickQueryButton(block, chart, scope + ":dynamic", plotted[0].name);
       addScaleButton(block);
+      addZoomButton(block, scope + ":dynamic");
       block.appendChild(chart);
       bindHistogramCard(block, chart, scope + ":dynamic");
     }

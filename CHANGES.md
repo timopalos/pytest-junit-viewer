@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.36
+
+Each histogram has a Zoom button.
+
+- The rectangular Zoom icon sits next to Quick query and the y-axis button. The button height stays the same as the other buttons. The accessible name and tooltip are Zoom.
+- The first click zooms that histogram's x-axis to its quick query range. An unbounded side uses the data minimum or maximum. A second click restores the full range.
+- If there is no quick query range yet, Zoom does nothing. A click on Zoom does not expand or collapse the card.
+
+### Verification
+
+- `python -m pytest`: 37 passed. Zoom sets the axis to the query range, an unbounded side uses the data min or max, Zoom does nothing without a range, and a second click restores the full range. No regression in the earlier tests.
+
 ## 0.2.35
 
 Quick query keeps the dashed line on the min or max outside the graph.

@@ -1023,6 +1023,42 @@ def test_histogram_reports_stats_log_scale_and_pointer_x():
     assert 'button.className = "y-scale"' in html
 
 
+def test_histogram_zoom_uses_the_query_range_and_restores_the_full_range():
+    full = _run_page_script("histogram", {"values": [1, 5, 10], "title": "odf_seconds", "scale": "linear"})
+    assert 'data-lo="1"' in full
+    assert 'data-hi="10"' in full
+    zoomed = _run_page_script(
+        "histogram",
+        {"values": [1, 5, 10], "title": "odf_seconds", "scale": "linear", "range": {"lo": 5, "hi": 10}},
+    )
+    assert 'data-lo="5"' in zoomed
+    assert 'data-hi="10"' in zoomed
+    bounded = _run_page_script(
+        "histogramZoomRange",
+        {"marks": {"low": 5, "high": 8, "lowOpen": False, "highOpen": False}, "dataLo": 1, "dataHi": 10},
+    )
+    assert bounded == {"lo": 5, "hi": 8}
+    open_low = _run_page_script(
+        "histogramZoomRange",
+        {"marks": {"low": None, "high": 8, "lowOpen": True, "highOpen": False}, "dataLo": 1, "dataHi": 10},
+    )
+    assert open_low == {"lo": 1, "hi": 8}
+    open_high = _run_page_script(
+        "histogramZoomRange",
+        {"marks": {"low": 5, "high": None, "lowOpen": False, "highOpen": True}, "dataLo": 1, "dataHi": 10},
+    )
+    assert open_high == {"lo": 5, "hi": 10}
+    assert _run_page_script("nextHistogramZoom", {"zoomed": False, "hasRange": False}) is False
+    assert _run_page_script("nextHistogramZoom", {"zoomed": False, "hasRange": True}) is True
+    assert _run_page_script("nextHistogramZoom", {"zoomed": True, "hasRange": True}) is False
+    html = render_page()
+    assert 'button.className = "zoom-tool"' in html
+    assert 'setAttribute("aria-label", "Zoom")' in html
+    assert 'setAttribute("title", "Zoom")' in html
+    assert "height: 41.19px" in html
+    assert html.index("addScaleButton(block)") < html.index("addZoomButton(block, scope")
+
+
 def test_decimal_histogram_bins_at_a_tenth_and_spaces_y_labels():
     values = [95.093, 95.093, 95.21, 95.34]
     svg = _run_page_script("histogram", {"values": values, "title": "reachable_seconds"})
@@ -1202,7 +1238,9 @@ let result;
 if (process.argv[2] === "buildModel") result = context.JUnitViewer.buildModel(payload.files);
 else if (process.argv[2] === "parseXml") result = context.JUnitViewer.parseXml(payload.text);
 else if (process.argv[2] === "svgChart") result = context.JUnitViewer.svgChart(payload.points, payload.title);
-else if (process.argv[2] === "histogram") result = context.JUnitViewer.histogram(payload.values, payload.title, payload.scale);
+else if (process.argv[2] === "histogram") result = context.JUnitViewer.histogram(payload.values, payload.title, payload.scale, payload.range);
+else if (process.argv[2] === "histogramZoomRange") result = context.JUnitViewer.histogramZoomRange(payload.marks, payload.dataLo, payload.dataHi);
+else if (process.argv[2] === "nextHistogramZoom") result = context.JUnitViewer.nextHistogramZoom(payload.zoomed, payload.hasRange);
 else if (process.argv[2] === "overlayHistogram") result = context.JUnitViewer.overlayHistogram(payload.series, payload.scale);
 else if (process.argv[2] === "overlayChoices") result = context.JUnitViewer.overlayChoices(payload.names, payload.view, payload.selected);
 else if (process.argv[2] === "histogramStats") result = context.JUnitViewer.histogramStats(payload.values);

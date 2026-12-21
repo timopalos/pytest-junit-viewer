@@ -256,6 +256,17 @@ pre {
 .histogram-card { cursor: pointer; }
 .hist-metrics { color: var(--muted); margin: 0 0 8px; }
 .quick-query, .y-scale { margin: 0 8px 8px 0; }
+button.zoom-tool {
+  height: 41.19px;
+  width: 52px;
+  margin: 0 0 8px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+}
+button.zoom-tool.is-active { border-color: var(--measured); }
 .quick-line { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .quick-range { fill: #f5d76e; }
 .chart svg { width: 100%; height: auto; display: block; overflow: hidden; }
