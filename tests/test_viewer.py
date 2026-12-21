@@ -652,6 +652,51 @@ def test_histogram_cards_start_collapsed_and_ignore_graph_clicks():
     assert ".chart[hidden] { display: none; }" in html
 
 
+def test_histogram_quick_query_sets_range_and_unbounded_limits():
+    start = {"property": "odf_seconds", "pending": None, "side": ""}
+    first = _run_page_script(
+        "quickQueryStep",
+        {"session": start, "click": {"kind": "bar", "property": "odf_seconds", "value": 95}},
+    )
+    assert first["query"] == ""
+    assert first["pending"] == 95
+    ranged = _run_page_script(
+        "quickQueryStep",
+        {"session": first, "click": {"kind": "bar", "property": "odf_seconds", "value": 100}},
+    )
+    assert ranged["query"] == "odf_seconds >= 95 AND odf_seconds <= 100"
+    upper = _run_page_script(
+        "quickQueryStep",
+        {"session": first, "click": {"kind": "right"}},
+    )
+    assert upper["query"] == "odf_seconds >= 95"
+    left = _run_page_script("quickQueryStep", {"session": start, "click": {"kind": "left"}})
+    lower = _run_page_script(
+        "quickQueryStep",
+        {"session": left, "click": {"kind": "bar", "property": "odf_seconds", "value": 95}},
+    )
+    assert lower["query"] == "odf_seconds <= 95"
+    html = render_page()
+    assert "quick-query" in html
+    assert "attachQuickQuery" in html
+    visible = {
+        "name": "test_reboot_sequence[pcbu63-s1-mgmt-run-01]",
+        "status": "passed",
+        "statusFilter": "passed",
+        "selection": "01",
+        "properties": [{"name": "odf_seconds", "value": "96"}],
+        "query": ranged["query"],
+    }
+    assert _run_page_script("testVisible", visible) is True
+    visible["query"] = upper["query"]
+    assert _run_page_script("testVisible", visible) is True
+    visible["properties"] = [{"name": "odf_seconds", "value": "94"}]
+    visible["query"] = lower["query"]
+    assert _run_page_script("testVisible", visible) is True
+    visible["query"] = ranged["query"]
+    assert _run_page_script("testVisible", visible) is False
+
+
 def test_long_property_values_crop_expand_and_show_line_feeds():
     assert _run_page_script("propertyDisplayText", {"value": "left&#10;right"}) == "left\nright"
     assert _run_page_script("propertyDisplayText", {"value": "left&#10right"}) == "left\nright"
@@ -1134,6 +1179,7 @@ else if (process.argv[2] === "propertyValueClick") result = context.JUnitViewer.
 else if (process.argv[2] === "histogramTabView") result = context.JUnitViewer.histogramTabView(payload.selected);
 else if (process.argv[2] === "histogramMetricsText") result = context.JUnitViewer.histogramMetricsText(payload.values);
 else if (process.argv[2] === "histogramCardToggle") result = context.JUnitViewer.histogramCardToggle(payload.expanded, payload.insideGraph);
+else if (process.argv[2] === "quickQueryStep") result = context.JUnitViewer.quickQueryStep(payload.session, payload.click);
 else throw new Error("unknown operation");
 process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "histogram" || process.argv[2] === "overlayHistogram" ? result : JSON.stringify(result));
 """

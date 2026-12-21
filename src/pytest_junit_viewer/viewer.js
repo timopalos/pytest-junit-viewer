@@ -904,7 +904,7 @@
         var barH = innerH * barFraction(count, peak, logScale);
         var x = padL + slot * bar + group * seriesIndex + 1;
         var y = padT + innerH - barH;
-        parts.push('<rect class="overlay-bar" style="fill:' + lists[seriesIndex].color + '" x="' + num(x) + '" y="' + num(y) +
+        parts.push('<rect class="overlay-bar" data-series="' + escapeHtml(lists[seriesIndex].name) + '" style="fill:' + lists[seriesIndex].color + '" x="' + num(x) + '" y="' + num(y) +
           '" width="' + num(Math.max(1, group - 2)) + '" height="' + num(barH) + '"><title>' +
           escapeHtml(lists[seriesIndex].name + " " + formatNumber(template[bar].lo) + "–" + formatNumber(template[bar].hi) + ": " + count) +
           "</title></rect>");
@@ -1455,6 +1455,56 @@
       "   average " + formatNumber(stats.average);
   }
 
+  function quickQueryStep(session, click) {
+    var next = {
+      property: (session && session.property) || "",
+      pending: session && session.pending !== undefined ? session.pending : null,
+      side: (session && session.side) || "",
+      query: ""
+    };
+    if (!click) return next;
+    if (click.kind === "left") {
+      if (next.pending !== null) {
+        next.query = next.property + " <= " + formatNumber(next.pending);
+        next.pending = null;
+        next.side = "";
+      } else next.side = "left";
+      return next;
+    }
+    if (click.kind === "right") {
+      if (next.pending !== null) {
+        next.query = next.property + " >= " + formatNumber(next.pending);
+        next.pending = null;
+        next.side = "";
+      } else next.side = "right";
+      return next;
+    }
+    if (click.kind !== "bar") return next;
+    if (click.property) next.property = click.property;
+    if (next.side === "left") {
+      next.query = next.property + " <= " + formatNumber(click.value);
+      next.pending = null;
+      next.side = "";
+      return next;
+    }
+    if (next.side === "right") {
+      next.query = next.property + " >= " + formatNumber(click.value);
+      next.pending = null;
+      next.side = "";
+      return next;
+    }
+    if (next.pending === null) {
+      next.pending = click.value;
+      return next;
+    }
+    var low = Math.min(next.pending, click.value);
+    var high = Math.max(next.pending, click.value);
+    next.query = next.property + " >= " + formatNumber(low) + " AND " + next.property + " <= " + formatNumber(high);
+    next.pending = null;
+    next.side = "";
+    return next;
+  }
+
   function histogramCardToggle(expanded, insideGraph) {
     if (insideGraph) return !!expanded;
     return !expanded;
@@ -1520,6 +1570,7 @@
     histogramTabView: histogramTabView,
     histogramMetricsText: histogramMetricsText,
     histogramCardToggle: histogramCardToggle,
+    quickQueryStep: quickQueryStep,
     overlayHistogram: overlayHistogram,
     overlayChoices: overlayChoices,
     normalizeView: normalizeView
@@ -1528,7 +1579,7 @@
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "01", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {} };
+  var state = { status: "all", testNumbers: "01", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" } };
   var view = { properties: {} };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -2327,15 +2378,86 @@
       chart.className = "chart";
       chart.innerHTML = histogram(series[i].values, series[i].name, state.logScale ? "log" : "linear");
       var svg = chart.querySelector("svg");
-      if (svg) attachHistogramPointer(svg);
+      if (svg) {
+        attachHistogramPointer(svg);
+        attachQuickQuery(svg, scope + ":" + series[i].name, series[i].name);
+      }
       block.appendChild(title);
       block.appendChild(metrics);
+      addQuickQueryButton(block, chart, scope + ":" + series[i].name, series[i].name);
       block.appendChild(chart);
       bindHistogramCard(block, chart, scope + ":" + series[i].name);
       host.appendChild(block);
       drawn += 1;
     }
     if (!drawn) host.textContent = "No numeric property values for this classname.";
+  }
+
+  function addQuickQueryButton(block, chart, key, propertyName) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "quick-query";
+    var active = state.quickQueryKey === key;
+    button.textContent = active ? "Quick query on" : "Quick query";
+    if (active) button.classList.add("is-active");
+    button.addEventListener("click", function () {
+      if (state.quickQueryKey === key) {
+        state.quickQueryKey = "";
+        state.quickQuery = { property: "", pending: null, side: "" };
+        button.textContent = "Quick query";
+        button.classList.remove("is-active");
+        return;
+      }
+      state.quickQueryKey = key;
+      state.quickQuery = { property: propertyName || "", pending: null, side: "" };
+      button.textContent = "Quick query on";
+      button.classList.add("is-active");
+      if (chart.hidden) {
+        chart.hidden = false;
+        state.expandedHistograms[key] = true;
+        block.classList.add("is-expanded");
+      }
+    });
+    block.appendChild(button);
+  }
+
+  function attachQuickQuery(svg, key, fallbackProperty) {
+    svg.addEventListener("click", function (event) {
+      if (state.quickQueryKey !== key) return;
+      var rect = svg.getBoundingClientRect();
+      if (!(rect.width > 0)) return;
+      var pointerX = (event.clientX - rect.left) * (800 / rect.width);
+      var padLeft = parseFloat(svg.getAttribute("data-pad-left"));
+      var plotWidth = parseFloat(svg.getAttribute("data-plot-width"));
+      var click;
+      if (pointerX < padLeft) click = { kind: "left" };
+      else if (pointerX > padLeft + plotWidth) click = { kind: "right" };
+      else {
+        var target = event.target;
+        var property = fallbackProperty;
+        if (target && target.getAttribute && target.getAttribute("data-series")) property = target.getAttribute("data-series");
+        click = {
+          kind: "bar",
+          property: property,
+          value: histogramBarValue(
+            pointerX,
+            padLeft,
+            plotWidth,
+            parseFloat(svg.getAttribute("data-lo")),
+            parseFloat(svg.getAttribute("data-bin")),
+            parseInt(svg.getAttribute("data-bin-count"), 10),
+            svg.getAttribute("data-whole") === "1"
+          )
+        };
+      }
+      var next = quickQueryStep(state.quickQuery, click);
+      state.quickQuery = { property: next.property, pending: next.pending, side: next.side };
+      if (!next.query) return;
+      state.propertyQuery = next.query;
+      var input = byId("property-query");
+      if (input) input.value = next.query;
+      applyFilter();
+    });
   }
 
   function bindHistogramCard(block, chart, key) {
@@ -2415,8 +2537,12 @@
       chart.className = "chart";
       chart.innerHTML = overlayHistogram(plotted, state.logScale ? "log" : "linear");
       var svg = chart.querySelector("svg");
-      if (svg) attachHistogramPointer(svg);
+      if (svg) {
+        attachHistogramPointer(svg);
+        attachQuickQuery(svg, scope + ":dynamic", plotted[0].name);
+      }
       block.appendChild(legend);
+      addQuickQueryButton(block, chart, scope + ":dynamic", plotted[0].name);
       block.appendChild(chart);
       bindHistogramCard(block, chart, scope + ":dynamic");
     }

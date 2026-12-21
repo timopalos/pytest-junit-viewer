@@ -1,5 +1,19 @@
 # Changes
 
+## 0.2.29
+
+Each histogram has a Quick query button.
+
+- **Quick query** turns click selection on for that histogram. Hover still shows the bar's discrete value.
+- Two bar clicks write `property >= first AND property <= second` into the property query and filter the test list. The lower value is the smaller of the two clicks.
+- A bar click and a click outside the graph on the right write `property >= value`. A click outside the graph on the left and a bar click write `property <= value`.
+- The query box shows the result. Status tabs and the test-number filter still combine with it.
+- A click inside the graph still does not collapse the card. On a dynamic histogram, the query uses the series bar that was clicked. If the click is not on a series bar, it uses the first selected series.
+
+### Verification
+
+- `python -m pytest`: 35 passed. Two bar clicks write the range, a right-side click leaves the upper limit open, a left-side click leaves the lower limit open, and the range query filters the test list. No regression in the earlier tests.
+
 ## 0.2.28
 
 Histogram hover shows the bar's discrete value.
