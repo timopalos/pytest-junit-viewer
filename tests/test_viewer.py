@@ -1019,7 +1019,7 @@ def test_histogram_reports_stats_log_scale_and_pointer_x():
     html = render_page()
     assert 'id="y-scale"' not in html
     assert "addScaleButton" in html
-    assert html.index("addQuickQueryButton(block, chart, scope + \":\" + series[i].name") < html.index("addScaleButton(block)")
+    assert html.index("addQuickQueryButton(tools, chart, key, propertyName)") < html.index("addScaleButton(tools)")
     assert 'button.className = "y-scale"' in html
 
 
@@ -1056,7 +1056,10 @@ def test_histogram_zoom_uses_the_query_range_and_restores_the_full_range():
     assert 'setAttribute("aria-label", "Zoom")' in html
     assert 'setAttribute("title", "Zoom")' in html
     assert "height: 41.19px" in html
-    assert html.index("addScaleButton(block)") < html.index("addZoomButton(block, scope")
+    assert "histogram-tools" in html
+    assert ".histogram-card:not(.is-expanded) .histogram-tools" in html
+    assert "button.tool-icon, label.button.tool-icon" in html
+    assert html.count("height: 41.19px") >= 2
     assert 'state.logScale ? "LIN" : "LOG"' in html
     assert "<span>y-axis</span>" in html
     assert "width: 41.19px" in html

@@ -2546,15 +2546,22 @@
       }
       block.appendChild(title);
       block.appendChild(metrics);
-      addQuickQueryButton(block, chart, scope + ":" + series[i].name, series[i].name);
-      addScaleButton(block);
-      addZoomButton(block, scope + ":" + series[i].name);
+      addHistogramTools(block, chart, scope + ":" + series[i].name, series[i].name);
       block.appendChild(chart);
       bindHistogramCard(block, chart, scope + ":" + series[i].name);
       host.appendChild(block);
       drawn += 1;
     }
     if (!drawn) host.textContent = "No numeric property values for this classname.";
+  }
+
+  function addHistogramTools(block, chart, key, propertyName) {
+    var tools = document.createElement("div");
+    tools.className = "histogram-tools";
+    addQuickQueryButton(tools, chart, key, propertyName);
+    addScaleButton(tools);
+    addZoomButton(tools, key);
+    block.appendChild(tools);
   }
 
   function addQuickQueryButton(block, chart, key, propertyName) {
@@ -2846,9 +2853,7 @@
         attachQuickQuery(svg, scope + ":dynamic", plotted[0].name);
       }
       block.appendChild(legend);
-      addQuickQueryButton(block, chart, scope + ":dynamic", plotted[0].name);
-      addScaleButton(block);
-      addZoomButton(block, scope + ":dynamic");
+      addHistogramTools(block, chart, scope + ":dynamic", plotted[0].name);
       block.appendChild(chart);
       bindHistogramCard(block, chart, scope + ":dynamic");
     }

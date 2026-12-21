@@ -256,6 +256,16 @@ pre {
 .histogram-card { cursor: pointer; }
 .hist-metrics { color: var(--muted); margin: 0 0 8px; }
 .quick-query, .y-scale { margin: 0 8px 8px 0; }
+.histogram-tools {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.histogram-tools .quick-query, .histogram-tools .y-scale, .histogram-tools .zoom-tool { margin: 0; }
+.histogram-card:not(.is-expanded) .histogram-tools,
+.histogram-card:not(.is-expanded) .dynamic-add,
+.histogram-card:not(.is-expanded) .dynamic-chip button { display: none; }
 button.tool-icon, label.button.tool-icon {
   width: 52px;
   height: 41.19px;
@@ -269,6 +279,7 @@ label.button.needs-folder.tool-icon { color: #1a1400; }
 button.y-scale {
   width: 41.19px;
   height: 41.19px;
+  box-sizing: border-box;
   padding: 2px;
   display: inline-flex;
   flex-direction: column;

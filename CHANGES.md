@@ -1,5 +1,17 @@
 # Changes
 
+## 0.2.39
+
+Histogram tools share one row and hide while the card is collapsed.
+
+- Quick query and the log/lin square sit on the same row, with the same height and the same top and bottom edges.
+- While a histogram card is collapsed, Quick query, the log/lin button, Zoom, Add, and Remove are hidden. They show again when the card is expanded.
+- A collapsed card still shows the property name and the metrics.
+
+### Verification
+
+- `python -m pytest`: 37 passed. The tool buttons share the same height, and a collapsed card hides the tool row. No regression in the earlier tests.
+
 ## 0.2.38
 
 The y-axis button is a square that shows the scale a click will switch to.
