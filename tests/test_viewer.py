@@ -1057,6 +1057,9 @@ def test_histogram_zoom_uses_the_query_range_and_restores_the_full_range():
     assert 'setAttribute("title", "Zoom")' in html
     assert "height: 41.19px" in html
     assert html.index("addScaleButton(block)") < html.index("addZoomButton(block, scope")
+    assert 'button.textContent = state.logScale ? "LOG y" : "LIN y"' in html
+    assert "button.hidden = !state.quickMarks[key]" in html
+    assert "tool-icon" in html
 
 
 def test_decimal_histogram_bins_at_a_tenth_and_spaces_y_labels():

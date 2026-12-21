@@ -1,5 +1,18 @@
 # Changes
 
+## 0.2.37
+
+Tool buttons are rectangular icons, and Zoom appears only after a range is selected.
+
+- Theme, Choose evidence folder, Properties visibility, Quick query, Add, Remove, Show, Hide, Show properties, Hide properties, and All tests use rectangular icons. The old label stays as the aria-label and title. The button height stays the same.
+- The y-axis button shows `LIN y` on a linear scale and `LOG y` on a log scale.
+- The Zoom icon is shown only after a quick query range is selected for that histogram. Zoom still zooms on the first click and restores the full range on the second.
+- Run selection, Close, histogram tabs, and status filters stay as text.
+
+### Verification
+
+- `python -m pytest`: 37 passed. The y-axis button shows `LIN y` or `LOG y`, and Zoom stays hidden until a range is selected. No regression in the earlier tests.
+
 ## 0.2.36
 
 Each histogram has a Zoom button.

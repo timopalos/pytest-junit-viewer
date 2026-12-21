@@ -256,6 +256,22 @@ pre {
 .histogram-card { cursor: pointer; }
 .hist-metrics { color: var(--muted); margin: 0 0 8px; }
 .quick-query, .y-scale { margin: 0 8px 8px 0; }
+button.tool-icon, label.button.tool-icon {
+  width: 52px;
+  height: 41.19px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+label.button.needs-folder.tool-icon { color: #1a1400; }
+button.y-scale {
+  height: 41.19px;
+  min-width: 52px;
+  padding: 0 10px;
+}
+button.zoom-tool[hidden] { display: none; }
 button.zoom-tool {
   height: 41.19px;
   width: 52px;

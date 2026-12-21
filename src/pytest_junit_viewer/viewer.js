@@ -1699,15 +1699,48 @@
   function byId(id) { return document.getElementById(id); }
   function on(node, eventName, fn) { if (node) node.addEventListener(eventName, fn); }
 
+  function toolSvg(body) {
+    return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + body + "</svg>";
+  }
+
+  var TOOL_ICONS = {
+    moon: toolSvg('<path d="M15 4.5A7.5 7.5 0 1 0 19.5 15 6 6 0 0 1 15 4.5z"/>'),
+    sun: toolSvg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    folder: toolSvg('<path d="M3 7.5h6l2 2H21v9.5H3z"/>'),
+    eyeLines: toolSvg('<path d="M2.5 11s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5z"/><circle cx="12" cy="11" r="2.2"/><path d="M4 19h16M6 21.5h12"/>'),
+    query: toolSvg('<path d="M7 4v16M17 4v16" stroke-dasharray="2 2"/><path d="M9 12h6"/>'),
+    queryOn: toolSvg('<path d="M7 4v16M17 4v16" stroke-dasharray="2 2"/><path d="M9 12h6" stroke="#f5d76e" stroke-width="3"/>'),
+    plus: toolSvg('<path d="M12 5v14M5 12h14"/>'),
+    times: toolSvg('<path d="M7 7l10 10M17 7L7 17"/>'),
+    eye: toolSvg('<path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5z"/><circle cx="12" cy="12" r="2.2"/>'),
+    eyeOff: toolSvg('<path d="M3 3l18 18"/><path d="M9.5 6.2A10 10 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3.2 3.6"/><path d="M6.2 8.2A16 16 0 0 0 2.5 12S6 18 12 18a10 10 0 0 0 3.2-.5"/>'),
+    lines: toolSvg('<path d="M5 7h14M5 12h14M5 17h14"/>')
+  };
+
+  function setToolIcon(node, label, icon) {
+    if (!node) return;
+    node.classList.add("tool-icon");
+    node.setAttribute("title", label);
+    node.setAttribute("aria-label", label);
+    node.innerHTML = icon;
+  }
+
+  function paintStaticToolIcons() {
+    var light = document.body.className === "light";
+    setToolIcon(byId("theme"), light ? "Dark theme" : "Light theme", light ? TOOL_ICONS.sun : TOOL_ICONS.moon);
+    setToolIcon(document.querySelector('label[for="folder"]'), "Choose evidence folder", TOOL_ICONS.folder);
+    setToolIcon(byId("property-visibility"), "Properties visibility", TOOL_ICONS.eyeLines);
+    setToolIcon(byId("show-all-tests"), "All tests", TOOL_ICONS.lines);
+  }
+
   on(byId("theme"), "click", function () {
     var theme = byId("theme");
     if (document.body.className === "light") {
       document.body.className = "";
-      theme.textContent = "Light theme";
     } else {
       document.body.className = "light";
-      theme.textContent = "Dark theme";
     }
+    paintStaticToolIcons();
   });
 
   var filterButtons = document.querySelectorAll("[data-filter]");
@@ -2215,7 +2248,7 @@
     var toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "show-card-properties";
-    toggle.textContent = reveal ? "Hide properties" : "Show properties";
+    setToolIcon(toggle, reveal ? "Hide properties" : "Show properties", reveal ? TOOL_ICONS.eyeOff : TOOL_ICONS.eye);
     toggle.addEventListener("click", function () {
       var key = cardKey(test, index);
       state.revealed[key] = !state.revealed[key];
@@ -2322,7 +2355,7 @@
     var cell = document.createElement("td");
     var button = document.createElement("button");
     button.type = "button";
-    button.textContent = label;
+    setToolIcon(button, label, label === "Hide" ? TOOL_ICONS.eyeOff : TOOL_ICONS.eye);
     button.addEventListener("click", function () { setVisibility(name, visibility); });
     cell.appendChild(button);
     return cell;
@@ -2350,7 +2383,7 @@
       item.appendChild(label);
       var button = document.createElement("button");
       button.type = "button";
-      button.textContent = propertyToggleLabel(view, names[i]);
+      setToolIcon(button, propertyToggleLabel(view, names[i]), propertyToggleLabel(view, names[i]) === "Hide" ? TOOL_ICONS.eyeOff : TOOL_ICONS.eye);
       (function (name) {
         button.addEventListener("click", function () { setVisibility(name, propertyToggleNext(view, name)); });
       })(names[i]);
@@ -2529,20 +2562,27 @@
     button.type = "button";
     button.className = "quick-query";
     var active = state.quickQueryKey === key;
-    button.textContent = active ? "Quick query on" : "Quick query";
+    setToolIcon(button, active ? "Quick query on" : "Quick query", active ? TOOL_ICONS.queryOn : TOOL_ICONS.query);
     if (active) button.classList.add("is-active");
     button.addEventListener("click", function () {
       if (state.quickQueryKey === key) {
         state.quickQueryKey = "";
         state.quickQuery = { property: "", pending: null, side: "" };
-        button.textContent = "Quick query";
+        setToolIcon(button, "Quick query", TOOL_ICONS.query);
         button.classList.remove("is-active");
         return;
       }
       state.quickQueryKey = key;
       state.quickQuery = { property: propertyName || "", pending: null, side: "" };
       delete state.quickMarks[key];
-      button.textContent = "Quick query on";
+      if (state.zoomedHistograms[key]) {
+        delete state.zoomedHistograms[key];
+        render();
+        return;
+      }
+      var zoomButton = block.querySelector(".zoom-tool");
+      if (zoomButton) zoomButton.hidden = true;
+      setToolIcon(button, "Quick query on", TOOL_ICONS.queryOn);
       button.classList.add("is-active");
       if (chart.hidden) {
         chart.hidden = false;
@@ -2567,6 +2607,7 @@
     button.setAttribute("aria-label", "Zoom");
     button.setAttribute("title", "Zoom");
     if (state.zoomedHistograms[key]) button.classList.add("is-active");
+    button.hidden = !state.quickMarks[key];
     button.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2"></circle><line x1="14.5" y1="14.5" x2="20" y2="20" stroke="currentColor" stroke-width="2"></line></svg>';
     button.addEventListener("click", function () {
       var was = !!state.zoomedHistograms[key];
@@ -2583,7 +2624,10 @@
     var button = document.createElement("button");
     button.type = "button";
     button.className = "y-scale";
-    button.textContent = state.logScale ? "Linear y-axis" : "Log y-axis";
+    var scaleLabel = state.logScale ? "Linear y-axis" : "Log y-axis";
+    button.textContent = state.logScale ? "LOG y" : "LIN y";
+    button.setAttribute("aria-label", scaleLabel);
+    button.setAttribute("title", scaleLabel);
     button.addEventListener("click", function () {
       state.logScale = !state.logScale;
       render();
@@ -2714,11 +2758,7 @@
       state.quickQueryKey = "";
       state.quickQuery = { property: "", pending: null, side: "" };
       var card = svg.parentNode && svg.parentNode.parentNode;
-      var button = card && card.querySelector ? card.querySelector(".quick-query") : null;
-      if (button) {
-        button.textContent = "Quick query";
-        button.classList.remove("is-active");
-      }
+      render();
     });
   }
 
@@ -2769,7 +2809,7 @@
     var add = document.createElement("button");
     add.type = "button";
     add.className = "dynamic-add";
-    add.textContent = "Add";
+    setToolIcon(add, "Add", TOOL_ICONS.plus);
     add.addEventListener("click", openDynamicPopup);
     picks.appendChild(add);
     var selected = state.dynamicProperties || [];
@@ -2821,8 +2861,7 @@
     chip.appendChild(document.createTextNode(name));
     var remove = document.createElement("button");
     remove.type = "button";
-    remove.textContent = "×";
-    remove.setAttribute("aria-label", "Remove " + name);
+    setToolIcon(remove, "Remove " + name, TOOL_ICONS.times);
     remove.addEventListener("click", function () {
       var next = [];
       var selected = state.dynamicProperties || [];
@@ -2995,6 +3034,7 @@
     reader.readAsText(job.file);
   }
 
+  paintStaticToolIcons();
   refreshInstallBuild();
   loadView(function () { render(); });
 })(typeof globalThis !== "undefined" ? globalThis : this);
