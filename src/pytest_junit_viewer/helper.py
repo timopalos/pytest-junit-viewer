@@ -292,6 +292,8 @@ def start_helper(
                     self._send(400, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
                     return
                 root = chosen["root"]
+                if payload.get("path"):
+                    root = Path(str(payload.get("path")))
                 if root is None:
                     self._send(409, b"Choose the evidence folder first", "text/plain; charset=utf-8")
                     return
@@ -300,6 +302,7 @@ def start_helper(
                 except (OSError, ValueError) as exc:
                     self._send(400, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
                     return
+                chosen["root"] = Path(root).resolve()
                 self._send(200, json.dumps({"path": str(opened)}).encode("utf-8"), "application/json; charset=utf-8")
                 return
             if route != "/view":

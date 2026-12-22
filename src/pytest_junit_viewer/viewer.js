@@ -3427,11 +3427,24 @@
   }
 
   function openRunFolder(runId) {
-    if (!data.folderPath || !runId) return;
+    if (!data.folderPath || !runId) {
+      showError("The run folder could not be opened.");
+      return;
+    }
     var xhr = new XMLHttpRequest();
     xhr.open("POST", OPEN_URL);
     xhr.setRequestHeader("Content-Type", "application/json");
-    xhr.send(JSON.stringify({ run: runId }));
+    xhr.onload = function () {
+      if (xhr.status !== 200) {
+        showError("The run folder could not be opened.");
+        return;
+      }
+      showError("");
+    };
+    xhr.onerror = function () {
+      showError("The run folder could not be opened.");
+    };
+    xhr.send(JSON.stringify({ run: runId, path: data.folderPath }));
   }
 
   on(document.querySelector('label[for="folder"]'), "click", function (event) {

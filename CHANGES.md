@@ -1,5 +1,22 @@
 # Changes
 
+## 0.2.53
+
+The runs popup folder icon opens the run folder or shows an error.
+
+- A click sends the run folder name and the evidence path the helper already returned.
+- The helper can open that run folder even after the helper has restarted, as long as the page still has the path.
+- If the folder cannot be opened, the page shows "The run folder could not be opened."
+- Choosing the evidence folder, including the fallback picker, stays as it was.
+
+### Regression
+
+- The folder icon click ignored the helper response. After a helper restart, `/open-folder` failed and the page showed no error and opened nothing.
+
+### Verification
+
+- `python -m pytest`: 45 passed. After the helper was restarted, a folder icon click still opened `/workspace/samples/evidence/2026-01-12` and showed no error. A run id that does not match showed "The run folder could not be opened." A helper with no chosen folder and no path still returns 409. Windows File Explorer itself was not available on this machine. Choosing the evidence folder still falls back to the old picker when the helper cannot supply a path.
+
 ## 0.2.52
 
 Choosing the evidence folder works again when the helper cannot return a path.

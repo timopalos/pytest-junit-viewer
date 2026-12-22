@@ -615,6 +615,53 @@ def test_helper_returns_the_evidence_path_and_opens_only_a_run_folder(tmp_path: 
     assert "http://127.0.0.1:8766/open-folder" in html
 
 
+def test_open_folder_reports_a_missing_path_and_a_bad_run(tmp_path: Path):
+    from threading import Thread
+    from urllib.error import HTTPError
+    from urllib.request import Request, urlopen
+
+    from pytest_junit_viewer.helper import start_helper
+
+    httpd = start_helper("127.0.0.1", 0, tmp_path / "view.json")
+    thread = Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    host, port = httpd.server_address[:2]
+    try:
+        missing = Request(
+            f"http://{host}:{port}/open-folder",
+            data=json.dumps({"run": "2026-01-12"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            urlopen(missing)
+        except HTTPError as exc:
+            assert exc.code == 409
+        else:
+            raise AssertionError("open without a chosen folder succeeded")
+        bad = Request(
+            f"http://{host}:{port}/open-folder",
+            data=json.dumps({"run": "no-such-run", "path": str(EVIDENCE)}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            urlopen(bad)
+        except HTTPError as exc:
+            assert exc.code == 400
+        else:
+            raise AssertionError("open of a missing run folder succeeded")
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=5)
+    html = render_page()
+    opener = html.split("function openRunFolder", 1)[1].split("on(document.querySelector", 1)[0]
+    assert "showError" in opener
+    assert "xhr.status !== 200" in opener
+    assert "path: data.folderPath" in opener
+
+
 def test_choose_folder_falls_back_when_the_helper_cannot_supply_a_path():
     html = render_page()
     chooser = html.split("function chooseEvidenceFolder()", 1)[1].split("function openRunFolder", 1)[0]
