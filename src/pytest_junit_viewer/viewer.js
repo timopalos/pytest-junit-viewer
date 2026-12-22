@@ -3394,16 +3394,27 @@
   var FOLDER_URL = "http://127.0.0.1:8766/choose-folder";
   var OPEN_URL = "http://127.0.0.1:8766/open-folder";
 
+  function openFolderPicker() {
+    var input = byId("folder");
+    if (input) input.click();
+  }
+
   function chooseEvidenceFolder() {
     var xhr = new XMLHttpRequest();
     xhr.open("POST", FOLDER_URL);
     xhr.setRequestHeader("Content-Type", "application/json");
     xhr.onload = function () {
       if (xhr.status !== 200) {
-        showError("The evidence folder path could not be read.");
+        openFolderPicker();
         return;
       }
-      var payload = JSON.parse(xhr.responseText);
+      var payload;
+      try {
+        payload = JSON.parse(xhr.responseText);
+      } catch (err) {
+        openFolderPicker();
+        return;
+      }
       if (payload.cancelled) return;
       if (!payload.files || !payload.files.length) {
         showError("That folder has no junit.xml, pytest.xml, or results.xml files inside run subfolders.");
@@ -3411,10 +3422,7 @@
       }
       loadChosenFolder(payload);
     };
-    xhr.onerror = function () {
-      var input = byId("folder");
-      if (input) input.click();
-    };
+    xhr.onerror = openFolderPicker;
     xhr.send("{}");
   }
 

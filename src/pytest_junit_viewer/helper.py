@@ -127,6 +127,68 @@ def pick_evidence_folder() -> Path | None:
     raise RuntimeError("No folder dialog is available")
 
 
+def _stop_helper(port: int) -> None:
+    """Stop a helper on this port when it is an older pytest-junit-viewer helper."""
+    import os
+    import signal
+
+    for pid in _listener_pids(port):
+        if not _is_helper_process(pid):
+            continue
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            continue
+
+
+def _listener_pids(port: int) -> list[int]:
+    import os
+    import subprocess
+
+    if sys.platform == "win32":
+        completed = subprocess.run(["netstat", "-ano", "-p", "tcp"], capture_output=True, text=True, check=False)
+        pids = []
+        needle = f":{port}"
+        for line in (completed.stdout or "").splitlines():
+            if needle not in line or "LISTENING" not in line.upper():
+                continue
+            parts = line.split()
+            if parts and parts[-1].isdigit():
+                pids.append(int(parts[-1]))
+        return pids
+    pids = []
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        try:
+            cmdline = Path(f"/proc/{name}/cmdline").read_bytes().replace(b"\x00", b" ").decode("utf-8", "replace")
+        except OSError:
+            continue
+        if "pytest_junit_viewer.helper" in cmdline and f"--port {port}" in cmdline:
+            pids.append(int(name))
+        elif "pytest_junit_viewer.helper" in cmdline and port == HELPER_PORT and "--port" not in cmdline:
+            pids.append(int(name))
+    return pids
+
+
+def _is_helper_process(pid: int) -> bool:
+    import subprocess
+
+    if sys.platform == "win32":
+        completed = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", f"(Get-CimInstance Win32_Process -Filter \"ProcessId={pid}\").CommandLine"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return "pytest_junit_viewer.helper" in (completed.stdout or "")
+    try:
+        cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\x00", b" ").decode("utf-8", "replace")
+    except OSError:
+        return False
+    return "pytest_junit_viewer.helper" in cmdline
+
+
 def ensure_view_writer(
     port: int = HELPER_PORT,
     path: Path | None = None,
@@ -142,8 +204,14 @@ def ensure_view_writer(
     import time
 
     url = f"http://{HELPER_HOST}:{port}/view"
-    if _accepts(url):
+    if _accepts(url) and _accepts(f"http://{HELPER_HOST}:{port}/choose-folder"):
         return None
+    if _accepts(url):
+        _stop_helper(port)
+        for _ in range(50):
+            if not _accepts(url):
+                break
+            time.sleep(0.05)
     command = [sys.executable, "-m", "pytest_junit_viewer.helper", "--port", str(port)]
     if path is not None:
         command.extend(["--view-file", str(path)])
@@ -187,6 +255,9 @@ def start_helper(
             if path == "/build":
                 body = json.dumps(installed_build()).encode("utf-8")
                 self._send(200, body, "application/json; charset=utf-8")
+                return
+            if path == "/choose-folder":
+                self._send(200, b'{"ok": true}', "application/json; charset=utf-8")
                 return
             if path != "/view":
                 self._send(404, b"not found", "text/plain; charset=utf-8")

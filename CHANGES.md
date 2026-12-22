@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.52
+
+Choosing the evidence folder works again when the helper cannot return a path.
+
+- Choose evidence folder still asks the helper first, so the runs popup can open a run folder when the absolute path is known.
+- If the helper is missing, returns an error, or is an older helper that does not know `/choose-folder`, the page opens the old folder picker and loads the evidence. It does not stop on "The evidence folder path could not be read."
+- Starting `pytest-junit-viewer` replaces an older helper that is still listening on the view port.
+
+### Regression
+
+- 0.2.51 asked the helper for the evidence folder and showed "The evidence folder path could not be read." when that request was not successful. The old folder picker ran only when the request itself failed, so a 404 from an older helper, a failed folder dialog, or a `file://` status other than 200 blocked the upload.
+
+### Verification
+
+- `python -m pytest`: 44 passed. With the current helper returning an error, with an older helper returning 404, and with no helper running, Choose evidence folder opened the old folder picker and showed no path error. The fallback picker loaded the sample evidence. When the helper returned the absolute path, the evidence loaded and the runs popup showed the folder icon.
+
 ## 0.2.51
 
 Each runs popup row can open that run's folder.

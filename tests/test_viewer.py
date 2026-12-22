@@ -615,6 +615,15 @@ def test_helper_returns_the_evidence_path_and_opens_only_a_run_folder(tmp_path: 
     assert "http://127.0.0.1:8766/open-folder" in html
 
 
+def test_choose_folder_falls_back_when_the_helper_cannot_supply_a_path():
+    html = render_page()
+    chooser = html.split("function chooseEvidenceFolder()", 1)[1].split("function openRunFolder", 1)[0]
+    assert "The evidence folder path could not be read." not in chooser
+    assert "openFolderPicker()" in chooser
+    assert "xhr.status !== 200" in chooser
+    assert "xhr.onerror" in chooser
+
+
 def test_failed_error_and_skipped_cards_jump_to_the_matching_filter():
     assert _run_page_script("summaryCardFilter", {"label": "Failed"}) == "failed"
     assert _run_page_script("summaryCardFilter", {"label": "Errors"}) == "error"
