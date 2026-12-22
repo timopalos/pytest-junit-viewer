@@ -2771,19 +2771,22 @@
 
   function bindHistogramCard(block, chart, key) {
     var expanded = !!state.expandedHistograms[key];
-    chart.hidden = !expanded;
+    if (chart) chart.hidden = !expanded;
     if (expanded) block.classList.add("is-expanded");
-    chart.addEventListener("click", function (event) {
-      event.stopPropagation();
-    });
+    if (chart) {
+      chart.addEventListener("click", function (event) {
+        event.stopPropagation();
+      });
+    }
     block.addEventListener("click", function (event) {
       var node = event.target;
       while (node && node !== block) {
         if (node === chart || (node.tagName && node.tagName.toLowerCase() === "button")) return;
         node = node.parentNode;
       }
-      var next = histogramCardToggle(!chart.hidden, false, state.quickQueryKey === key);
-      chart.hidden = !next;
+      var open = chart ? !chart.hidden : block.classList.contains("is-expanded");
+      var next = histogramCardToggle(open, false, state.quickQueryKey === key);
+      if (chart) chart.hidden = !next;
       if (next) {
         state.expandedHistograms[key] = true;
         block.classList.add("is-expanded");
@@ -2855,8 +2858,8 @@
       block.appendChild(legend);
       addHistogramTools(block, chart, scope + ":dynamic", plotted[0].name);
       block.appendChild(chart);
-      bindHistogramCard(block, chart, scope + ":dynamic");
     }
+    bindHistogramCard(block, block.querySelector(".chart"), scope + ":dynamic");
     host.appendChild(block);
   }
 

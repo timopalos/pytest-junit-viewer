@@ -1,5 +1,20 @@
 # Changes
 
+## 0.2.41
+
+The + button is available again on an expanded custom histogram.
+
+- An empty custom histogram can be expanded even before any property is added. Expanding it shows the + button on Across runs and This run.
+- A collapsed card still hides +. Adding a property still leaves the popup open. Close, a click outside, and Escape still close it.
+
+### Regression
+
+- After collapsed cards started hiding tools, an empty custom histogram never received the expand handler. The card stayed collapsed, so + stayed hidden and a custom histogram could not be started.
+
+### Verification
+
+- `python -m pytest`: 37 passed. The custom histogram card is bound for expand even when it has no chart yet. In the browser, + is hidden while that card is collapsed, appears after the card is expanded on Across runs and This run, and adding a property leaves the popup open. No other regression found.
+
 ## 0.2.40
 
 Adding a property leaves the + popup open.
