@@ -310,7 +310,7 @@ def test_opening_the_page_starts_the_writer_and_saves_the_view(tmp_path: Path):
         )
         with urlopen(request) as response:
             saved = json.load(response)
-        assert saved == {"properties": {"requirement": "hidden", "component": "shown"}}
+        assert saved == {"properties": {"requirement": "hidden", "component": "shown"}, "favourites": []}
         text = view_file.read_text(encoding="utf-8")
         assert "REQ-15" not in text
         assert "hidden" in text
@@ -1135,12 +1135,12 @@ def test_view_file_stores_shown_or_hidden_not_property_values(tmp_path: Path):
         },
         target,
     )
-    assert saved == {"properties": {"requirement": "hidden", "component": "shown"}}
+    assert saved == {"properties": {"requirement": "hidden", "component": "shown"}, "favourites": []}
     text = target.read_text(encoding="utf-8")
     assert "REQ-15" not in text
     assert "maybe" not in text
     assert load_view(target) == saved
-    assert load_view(tmp_path / "missing.json") == {"properties": {}}
+    assert load_view(tmp_path / "missing.json") == {"properties": {}, "favourites": []}
 
     httpd = start_helper("127.0.0.1", 0, target)
     thread = Thread(target=httpd.serve_forever, daemon=True)
@@ -1187,7 +1187,54 @@ def test_classname_list_follows_the_selected_run():
         "normalizeView",
         {"view": {"properties": {"requirement": "hidden", "measured": "shown"}, "values": {"requirement": "3.48"}}},
     )
-    assert cleaned == {"properties": {"requirement": "hidden", "measured": "shown"}}
+    assert cleaned == {"properties": {"requirement": "hidden", "measured": "shown"}, "favourites": []}
+
+
+def test_favourite_stars_merge_into_the_saved_view(tmp_path: Path):
+    from pytest_junit_viewer.view_store import load_view, save_view
+
+    target = tmp_path / "view.json"
+    save_view({"properties": {"requirement": "shown", "component": "hidden"}}, target)
+    starred = save_view(
+        {"favourites": ["chat.da54.fullcoldstart-20261218T132231-329d7b", "plain-folder"]},
+        target,
+    )
+    assert starred["properties"]["requirement"] == "shown"
+    assert starred["properties"]["component"] == "hidden"
+    assert starred["favourites"] == [
+        "chat.da54.fullcoldstart-20261218T132231-329d7b",
+        "plain-folder",
+    ]
+    kept = save_view({"properties": {"odf_seconds": "shown"}}, target)
+    assert kept["favourites"] == starred["favourites"]
+    assert kept["properties"]["requirement"] == "shown"
+    assert kept["properties"]["odf_seconds"] == "shown"
+    cleared = save_view({"favourites": ["plain-folder"]}, target)
+    assert cleared["favourites"] == ["plain-folder"]
+    assert cleared["properties"]["requirement"] == "shown"
+    assert cleared["properties"]["component"] == "hidden"
+    assert load_view(target) == cleared
+    cleaned = _run_page_script(
+        "normalizeView",
+        {
+            "view": {
+                "properties": {"requirement": "shown"},
+                "favourites": ["plain-folder", "", "plain-folder", 3],
+                "values": {"requirement": "3.48"},
+            }
+        },
+    )
+    assert cleaned == {"properties": {"requirement": "shown"}, "favourites": ["plain-folder"]}
+    groups = _run_page_script(
+        "groupRuns",
+        {"runs": [{"label": "plain-folder", "timestamp": ""}]},
+    )
+    assert groups[0]["rows"][0]["id"] == "plain-folder"
+    html = render_page()
+    assert "run-star" in html
+    assert "toggleFavourite" in html
+    assert "#run-trigger .run-favourite" in html
+    assert "event.stopPropagation()" in html
 
 
 def _axis(value: float) -> str:

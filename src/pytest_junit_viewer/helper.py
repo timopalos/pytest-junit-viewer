@@ -1,7 +1,8 @@
 """Loopback helper that reads and writes the view settings file.
 
-The HTML page loads the evidence folder itself. This helper only stores
-whether each property is shown or hidden. It binds to 127.0.0.1.
+The HTML page loads the evidence folder itself. This helper stores
+whether each property is shown or hidden, and which runs are favourites.
+It binds to 127.0.0.1.
 """
 
 from __future__ import annotations

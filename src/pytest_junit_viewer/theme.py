@@ -218,14 +218,44 @@ button:focus, select:focus, input:focus, .button:focus {
   font-size: 13px;
   margin: 14px 0 6px;
 }
-.run-row {
-  display: block;
-  width: 100%;
-  text-align: left;
+.run-choice {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
   margin: 0 0 6px;
 }
+.run-row {
+  display: block;
+  flex: 1 1 auto;
+  width: auto;
+  text-align: left;
+  margin: 0;
+}
 .run-row.is-selected { border-color: var(--measured); font-weight: 700; }
-#run-trigger { min-width: 220px; text-align: left; }
+.run-star {
+  flex: 0 0 auto;
+  min-width: 41.19px;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+.run-star.is-favourite { color: #f5d76e; }
+#run-trigger {
+  min-width: 220px;
+  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#run-trigger .run-trigger-label { flex: 1 1 auto; }
+#run-trigger .run-favourite {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: #f5d76e;
+  font-size: 18px;
+  line-height: 1;
+}
 article.test[data-status="passed"] { border-left-color: var(--passed); }
 article.test[data-status="failed"] { border-left-color: var(--failed); }
 article.test[data-status="error"] { border-left-color: var(--error); }

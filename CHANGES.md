@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.44
+
+The runs menu can mark a favourite with a yellow star.
+
+- Each row in the runs popup has a star control. A click marks or unmarks that run and does not select the run or close the popup.
+- When the selected run is a favourite, the run selection button shows the yellow star at its right edge. Otherwise the button shows no star.
+- Favourites are stored by run id in `%USERPROFILE%\.pytest-junit-viewer\view.json`. A save merges them with the existing property visibility choices.
+
+### Regression
+
+- Saving property visibility used to rewrite `view.json` with only the shown or hidden flags. Favourite ids are kept when a property save omits them, and property choices stay when a favourite save omits them.
+
+### Verification
+
+- `python -m pytest`: 38 passed. In the browser with the sample evidence, a runs-menu star marked a favourite without selecting the run or closing the popup. The selection button showed the yellow star at the right edge, unstar removed it, and a reload kept the favourite.
+
 ## 0.2.43
 
 Added properties are listed on their metrics lines, not beside +.

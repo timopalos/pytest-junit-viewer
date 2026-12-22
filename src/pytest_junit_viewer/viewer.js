@@ -1099,7 +1099,11 @@
       if (!groups.length || groups[groups.length - 1].date !== items[j].date) {
         groups.push({ date: items[j].date, rows: [] });
       }
-      groups[groups.length - 1].rows.push({ index: items[j].index, text: items[j].text });
+      groups[groups.length - 1].rows.push({
+        index: items[j].index,
+        text: items[j].text,
+        id: list[items[j].index].label || ""
+      });
     }
     return groups;
   }
@@ -1633,13 +1637,50 @@
 
   function normalizeView(payload) {
     var properties = {};
+    var favourites = [];
+    var seen = {};
     var source = payload && payload.properties;
-    if (!source || typeof source !== "object") return { properties: properties };
-    for (var key in source) {
-      if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
-      if (source[key] === "shown" || source[key] === "hidden") properties[key] = source[key];
+    if (source && typeof source === "object") {
+      for (var key in source) {
+        if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
+        if (source[key] === "shown" || source[key] === "hidden") properties[key] = source[key];
+      }
     }
-    return { properties: properties };
+    var starred = payload && payload.favourites;
+    if (starred && typeof starred.length === "number") {
+      for (var i = 0; i < starred.length; i++) {
+        if (typeof starred[i] !== "string") continue;
+        var runId = starred[i].replace(/^\s+|\s+$/g, "");
+        if (!runId || seen[runId]) continue;
+        seen[runId] = true;
+        favourites.push(runId);
+      }
+    }
+    return { properties: properties, favourites: favourites };
+  }
+
+  function runIsFavourite(runId) {
+    var favourites = (view && view.favourites) || [];
+    var wanted = String(runId || "");
+    if (!wanted) return false;
+    for (var i = 0; i < favourites.length; i++) if (favourites[i] === wanted) return true;
+    return false;
+  }
+
+  function toggleFavourite(runId) {
+    var wanted = String(runId || "");
+    if (!wanted) return;
+    var next = [];
+    var favourites = (view && view.favourites) || [];
+    var found = false;
+    for (var i = 0; i < favourites.length; i++) {
+      if (favourites[i] === wanted) found = true;
+      else next.push(favourites[i]);
+    }
+    if (!found) next.push(wanted);
+    view.favourites = next;
+    saveView();
+    paintFavouriteStars();
   }
 
   root.JUnitViewer = {
@@ -1692,7 +1733,7 @@
 
   var data = { runs: [] };
   var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {} };
-  var view = { properties: {} };
+  var view = { properties: {}, favourites: [] };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
 
@@ -1833,8 +1874,7 @@
       chosenText = groups[0].rows[0].text;
     }
     if (input) input.value = chosen;
-    var trigger = byId("run-trigger");
-    if (trigger) trigger.textContent = chosenText;
+    paintRunTrigger(chosenText, chosen);
     var list = byId("run-list");
     if (!list) return;
     list.innerHTML = "";
@@ -1847,24 +1887,72 @@
       }
       for (var rowIndex = 0; rowIndex < groups[i].rows.length; rowIndex++) {
         var row = groups[i].rows[rowIndex];
+        var line = document.createElement("div");
+        line.className = "run-choice";
         var button = document.createElement("button");
         button.type = "button";
         button.className = "run-row";
         button.setAttribute("data-run-index", String(row.index));
+        button.setAttribute("data-run-id", row.id || "");
         button.textContent = row.text;
         if (runRowSelected(row.index, chosen)) button.className = "run-row is-selected";
         button.addEventListener("click", function () {
           var index = this.getAttribute("data-run-index");
           if (input) input.value = index;
-          if (trigger) trigger.textContent = this.textContent;
+          paintRunTrigger(this.textContent, index);
           markSelectedRun();
           closeRunPopup();
           fillTypes();
           render();
         });
-        list.appendChild(button);
+        var star = document.createElement("button");
+        star.type = "button";
+        star.className = "run-star";
+        star.setAttribute("data-run-id", row.id || "");
+        star.addEventListener("click", function (event) {
+          event.stopPropagation();
+          toggleFavourite(this.getAttribute("data-run-id"));
+        });
+        line.appendChild(button);
+        line.appendChild(star);
+        list.appendChild(line);
       }
     }
+    paintFavouriteStars();
+  }
+
+  function paintRunTrigger(text, index) {
+    var trigger = byId("run-trigger");
+    if (!trigger) return;
+    trigger.textContent = "";
+    var label = document.createElement("span");
+    label.className = "run-trigger-label";
+    label.textContent = text || "Select a run";
+    trigger.appendChild(label);
+    var run = index === "" || index == null ? null : data.runs && data.runs[Number(index)];
+    if (run && runIsFavourite(run.label)) {
+      var star = document.createElement("span");
+      star.className = "run-favourite";
+      star.textContent = "★";
+      star.setAttribute("aria-hidden", "true");
+      trigger.appendChild(star);
+    }
+  }
+
+  function paintFavouriteStars() {
+    var stars = document.querySelectorAll("#run-list .run-star");
+    for (var i = 0; i < stars.length; i++) {
+      var on = runIsFavourite(stars[i].getAttribute("data-run-id"));
+      stars[i].className = on ? "run-star is-favourite" : "run-star";
+      stars[i].textContent = on ? "★" : "☆";
+      stars[i].setAttribute("aria-pressed", on ? "true" : "false");
+      stars[i].setAttribute("aria-label", on ? "Remove favourite" : "Add favourite");
+      stars[i].setAttribute("title", on ? "Remove favourite" : "Add favourite");
+    }
+    var input = byId("run");
+    var index = input ? input.value : "";
+    var label = byId("run-trigger") && byId("run-trigger").querySelector(".run-trigger-label");
+    paintRunTrigger(label ? label.textContent : "Select a run", index);
   }
 
   function markSelectedRun() {
@@ -1951,7 +2039,7 @@
         try {
           view = normalizeView(JSON.parse(xhr.responseText));
         } catch (err) {
-          view = { properties: {} };
+          view = { properties: {}, favourites: [] };
         }
       }
       done();
