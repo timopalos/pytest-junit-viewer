@@ -611,7 +611,6 @@ def test_helper_returns_the_evidence_path_and_opens_only_a_run_folder(tmp_path: 
     html = render_page()
     assert "run-folder" in html
     assert "openRunFolder" in html
-    assert "http://127.0.0.1:8766/choose-folder" in html
     assert "http://127.0.0.1:8766/open-folder" in html
 
 
@@ -666,11 +665,11 @@ def test_open_folder_reports_a_missing_path_and_a_bad_run(tmp_path: Path):
 
 def test_choose_folder_falls_back_when_the_helper_cannot_supply_a_path():
     html = render_page()
-    chooser = html.split("function chooseEvidenceFolder()", 1)[1].split("function openRunFolder", 1)[0]
-    assert "The evidence folder path could not be read." not in chooser
-    assert "openFolderPicker()" in chooser
-    assert "xhr.status !== 200" in chooser
-    assert "xhr.onerror" in chooser
+    assert 'label[for="folder"]' in html
+    assert 'for="folder"' in html
+    assert "chooseEvidenceFolder" not in html
+    assert "event.preventDefault();\n    chooseEvidenceFolder();" not in html
+    assert 'id="folder" type="file" webkitdirectory' in html
 
 
 def test_failed_error_and_skipped_cards_jump_to_the_matching_filter():

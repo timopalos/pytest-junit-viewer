@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.55
+
+The yellow Choose evidence folder button opens the folder picker again.
+
+- A click on that button opens the browser folder picker directly. The page no longer cancels the click and waits for the helper.
+- The helper dialog returning cancelled, or a later `input.click()` that Edge blocks, no longer leaves the click doing nothing.
+- The runs popup folder icon still opens a run folder when the absolute path is known.
+
+### Regression
+
+- After 0.2.52, the yellow Choose evidence folder button called `preventDefault` and asked the helper first. A cancelled helper dialog opened nothing. A failed helper response tried to open the picker later, which Edge can block because it is no longer the user click. The click then did nothing and showed no error.
+
+### Verification
+
+- `python -m pytest`: 45 passed. In the browser, a click on the yellow Choose evidence folder button opened the folder picker and loaded the sample evidence, without asking the helper first. The runs popup folder icon still opened `2026-01-12` when the absolute path was known.
+
 ## 0.2.54
 
 A failed run-folder open is shown in the runs popup.

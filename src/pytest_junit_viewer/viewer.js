@@ -3391,40 +3391,7 @@
     render();
   });
   on(byId("type"), "change", render);
-  var FOLDER_URL = "http://127.0.0.1:8766/choose-folder";
   var OPEN_URL = "http://127.0.0.1:8766/open-folder";
-
-  function openFolderPicker() {
-    var input = byId("folder");
-    if (input) input.click();
-  }
-
-  function chooseEvidenceFolder() {
-    var xhr = new XMLHttpRequest();
-    xhr.open("POST", FOLDER_URL);
-    xhr.setRequestHeader("Content-Type", "application/json");
-    xhr.onload = function () {
-      if (xhr.status !== 200) {
-        openFolderPicker();
-        return;
-      }
-      var payload;
-      try {
-        payload = JSON.parse(xhr.responseText);
-      } catch (err) {
-        openFolderPicker();
-        return;
-      }
-      if (payload.cancelled) return;
-      if (!payload.files || !payload.files.length) {
-        showError("That folder has no junit.xml, pytest.xml, or results.xml files inside run subfolders.");
-        return;
-      }
-      loadChosenFolder(payload);
-    };
-    xhr.onerror = openFolderPicker;
-    xhr.send("{}");
-  }
 
   function showRunFolderError(message) {
     var note = byId("run-folder-note");
@@ -3459,10 +3426,6 @@
     xhr.send(JSON.stringify({ run: runId, path: data.folderPath }));
   }
 
-  on(document.querySelector('label[for="folder"]'), "click", function (event) {
-    event.preventDefault();
-    chooseEvidenceFolder();
-  });
   on(byId("folder"), "change", function () {
     var input = byId("folder");
     var files = input.files;
