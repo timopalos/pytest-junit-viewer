@@ -1200,6 +1200,18 @@
     return propertyQueryMatches(parsed, properties);
   }
 
+  function statusFilterCounts(tests, selectionText, queryText) {
+    var counts = { all: 0, passed: 0, failed: 0, error: 0, skipped: 0 };
+    var list = tests || [];
+    for (var i = 0; i < list.length; i++) {
+      var test = list[i] || {};
+      if (!testVisible(test.name, test.status, "all", selectionText, test.properties, queryText)) continue;
+      counts.all += 1;
+      if (counts[test.status] !== undefined) counts[test.status] += 1;
+    }
+    return counts;
+  }
+
   function isNumericText(value) {
     return /^-?\d+(?:\.\d+)?$/.test(String(value).replace(/^\s+|\s+$/g, ""));
   }
@@ -1711,6 +1723,7 @@
     benchValue: benchValue,
     parseTestSelection: parseTestSelection,
     testVisible: testVisible,
+    statusFilterCounts: statusFilterCounts,
     parsePropertyQuery: parsePropertyQuery,
     propertySuggestions: propertySuggestions,
     acceptPropertySuggestion: acceptPropertySuggestion,
@@ -2565,6 +2578,19 @@
     if (queryNote) {
       var parsed = parsePropertyQuery(state.propertyQuery);
       queryNote.textContent = parsed.ok ? "" : "That property query is not valid, so it is not applied.";
+    }
+    paintStatusCounts();
+  }
+
+  function paintStatusCounts() {
+    var tests = (state.currentRun && state.currentRun.tests) || [];
+    var counts = statusFilterCounts(tests, state.testNumbers, state.propertyQuery);
+    var labels = { all: "All", passed: "Passed", failed: "Failed", error: "Errors", skipped: "Skipped" };
+    var buttons = document.querySelectorAll("[data-filter]");
+    for (var i = 0; i < buttons.length; i++) {
+      var key = buttons[i].getAttribute("data-filter");
+      if (!labels[key]) continue;
+      buttons[i].textContent = labels[key] + " " + counts[key];
     }
   }
 

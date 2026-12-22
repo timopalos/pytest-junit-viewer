@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.45
+
+The status buttons show how many tests each tab would list.
+
+- All, Passed, Failed, Errors, and Skipped keep those labels and add a suffix count, for example All 12.
+- The counts are for the selected run. A test-number filter or a property query limits the counts to the tests that also match those filters. A zero count still shows.
+- The counts update when the run or those filters change.
+
+### Regression
+
+- The status buttons used to show only the label, so the number of tests in each category was visible only after opening that tab.
+
+### Verification
+
+- `python -m pytest`: 38 passed. In the browser with the sample evidence, the newest run showed All 3, Passed 1, Failed 1, Errors 1, Skipped 0. Switching to 2026-01-10 changed those to All 3, Passed 2, Failed 0, Errors 0, Skipped 1. The property query `measured = 3.30` changed them to All 1, Passed 1, Failed 0, Errors 0, Skipped 0. A test-number filter of 1 changed them to All 0, Passed 0, Failed 0, Errors 0, Skipped 0.
+
 ## 0.2.44
 
 The runs menu can mark a favourite with a yellow star.

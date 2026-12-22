@@ -579,6 +579,36 @@ def test_property_query_combines_with_status_and_test_numbers():
     html = render_page()
     assert html.index('data-filter="skipped"') < html.index('id="test-numbers"')
     assert html.index('id="test-numbers"') < html.index('id="property-query"')
+    counts = _run_page_script(
+        "statusFilterCounts",
+        {
+            "tests": [
+                {"name": "alpha_run-01", "status": "passed", "properties": [{"name": "odf_seconds", "value": "96"}]},
+                {"name": "beta_run-02", "status": "failed", "properties": [{"name": "odf_seconds", "value": "90"}]},
+                {"name": "gamma_run-01", "status": "passed", "properties": [{"name": "odf_seconds", "value": "97"}]},
+                {"name": "delta_run-03", "status": "skipped", "properties": []},
+            ],
+            "selection": "",
+            "query": "",
+        },
+    )
+    assert counts == {"all": 4, "passed": 2, "failed": 1, "error": 0, "skipped": 1}
+    numbered = _run_page_script(
+        "statusFilterCounts",
+        {
+            "tests": [
+                {"name": "alpha_run-01", "status": "passed", "properties": [{"name": "odf_seconds", "value": "96"}]},
+                {"name": "beta_run-02", "status": "failed", "properties": [{"name": "odf_seconds", "value": "90"}]},
+                {"name": "gamma_run-01", "status": "passed", "properties": [{"name": "odf_seconds", "value": "97"}]},
+                {"name": "delta_run-03", "status": "skipped", "properties": []},
+            ],
+            "selection": "01",
+            "query": "odf_seconds >= 95",
+        },
+    )
+    assert numbered == {"all": 2, "passed": 2, "failed": 0, "error": 0, "skipped": 0}
+    assert 'data-filter="all"' in html
+    assert "paintStatusCounts" in html
     assert 'id="property-suggest"' in html
     assert 'id="property-query-note"' in html
     assert 'class="filter-row property-query-row"' in html
@@ -1332,6 +1362,7 @@ else if (process.argv[2] === "groupRuns") result = context.JUnitViewer.groupRuns
 else if (process.argv[2] === "benchValue") result = context.JUnitViewer.benchValue(payload.run);
 else if (process.argv[2] === "parseTestSelection") result = context.JUnitViewer.parseTestSelection(payload.text);
 else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVisible(payload.name, payload.status, payload.statusFilter, payload.selection, payload.properties, payload.query);
+else if (process.argv[2] === "statusFilterCounts") result = context.JUnitViewer.statusFilterCounts(payload.tests, payload.selection, payload.query);
 else if (process.argv[2] === "propertySuggestions") result = context.JUnitViewer.propertySuggestions(payload.names, payload.query, payload.caret);
 else if (process.argv[2] === "acceptPropertySuggestion") result = context.JUnitViewer.acceptPropertySuggestion(payload.query, payload.caret, payload.name);
 else if (process.argv[2] === "propertyDisplayText") result = context.JUnitViewer.propertyDisplayText(payload.value);
