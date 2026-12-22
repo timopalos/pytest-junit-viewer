@@ -655,7 +655,7 @@ def test_open_folder_reports_a_missing_path_and_a_bad_run(tmp_path: Path):
         httpd.server_close()
         thread.join(timeout=5)
     html = render_page()
-    opener = html.split("function openRunXml", 1)[1].split("function readJob", 1)[0]
+    opener = html.split("function openRunXml", 1)[1].split("on(byId(\"folder\")", 1)[0]
     assert "rebuildRunXml" in opener
     assert "window.open" in opener
     assert "locate-folder" not in opener
@@ -679,8 +679,8 @@ def test_confirm_folder_accepts_the_picked_evidence_folder(tmp_path: Path):
     assert evidence_matches(EVIDENCE, "evidence", files) is True
     assert evidence_matches(tmp_path, "evidence", files) is False
     html = render_page()
-    assert "confirmEvidencePath" not in html
-    assert "http://127.0.0.1:8766/confirm-folder" not in html
+    assert "confirmEvidencePath" in html
+    assert "http://127.0.0.1:8766/confirm-folder" in html
     assert "chooseEvidenceFolder" not in html
     assert 'for="folder"' in html
 
@@ -714,9 +714,10 @@ def test_helper_locates_the_picked_evidence_folder():
     assert groups[0]["rows"][0]["text"] == "13:22:31 chat.da54.fullcoldstart bench"
     assert groups[0]["rows"][0]["id"] == "chat.da54.fullcoldstart-20261218T132231-329d7b"
     html = render_page()
-    assert "locateEvidencePath" not in html
-    assert "http://127.0.0.1:8766/locate-folder" not in html
+    assert "locateEvidencePath" in html
+    assert "http://127.0.0.1:8766/locate-folder" in html
     assert "openRunXml" in html
+    assert "openRunFolder" in html
     assert "chooseEvidenceFolder" not in html
     source = (ROOT / "src" / "pytest_junit_viewer" / "helper.py").read_text(encoding="utf-8")
     assert "CDEFGHIJKLMNOPQRSTUVWXYZ" not in source
@@ -1846,12 +1847,31 @@ def test_run_tool_rebuilds_junit_xml_and_path_line_is_gone():
     html = render_page()
     assert 'id="run-evidence-path"' not in html
     assert "The evidence folder path is not known yet." not in html
-    assert "locateEvidencePath" not in html
-    assert "confirmEvidencePath" not in html
-    assert "openRunFolder" not in html
     assert "rebuildRunXml" in html
+    assert "openRunXml" in html
+    assert "openRunFolder" in html
     assert "window.open" in html
     assert 'label[for="folder"]' in html
+    assert "chooseEvidenceFolder" not in html
+
+
+def test_runs_popup_has_xml_and_folder_icons():
+    html = render_page()
+    assert "Open run XML" in html
+    assert "Open run folder" in html
+    assert "openRunXml" in html
+    assert "openRunFolder" in html
+    assert "http://127.0.0.1:8766/open-folder" in html
+    assert "http://127.0.0.1:8766/locate-folder" in html
+    assert "http://127.0.0.1:8766/confirm-folder" in html
+    assert 'id="run-evidence-path"' not in html
+    assert "The evidence folder path is not known yet." not in html
+    assert 'setToolIcon(xml, "Open run XML", TOOL_ICONS.xml)' in html
+    assert 'setToolIcon(folder, "Open run folder", TOOL_ICONS.folder)' in html
+    xml_at = html.index('setToolIcon(xml, "Open run XML"')
+    folder_at = html.index('setToolIcon(folder, "Open run folder"')
+    star_at = html.index("line.appendChild(star);")
+    assert xml_at < folder_at < star_at
     assert "chooseEvidenceFolder" not in html
 
 

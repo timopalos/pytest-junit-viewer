@@ -1,5 +1,23 @@
 # Changes
 
+## 0.2.65
+
+The runs popup has an XML icon and a folder icon beside the star.
+
+- The XML recreation tool uses a document icon with angle brackets. It rebuilds that run's JUnit XML from the loaded report and opens the XML in a new tab.
+- The folder opening tool keeps the folder icon. It opens the original run subfolder in the file manager.
+- Both icons sit beside the star. A click on either icon does not select the run, toggle the star, or close the popup.
+- The runs popup does not show the evidence folder path line. If the folder cannot be opened, the popup shows the reason. The yellow Choose evidence folder button stays as it is.
+
+### Regression
+
+- 0.2.63 replaced folder opening with XML recreation and used the folder icon for that XML tool. The runs popup then had no way to open the run folder.
+
+### Verification
+
+- `python -m pytest`: 53 passed.
+- The runs popup showed the XML icon, then the folder icon, then the star. The XML icon opened a new tab with the rebuilt JUnit XML for `chat.da54.fullcoldstart-20261218T132231-329d7b`. The folder icon requested that same original run folder under the evidence folder and the popup showed the opened path. The path line stayed absent. The yellow button still opened the browser picker. Windows File Explorer was not checked on this machine.
+
 ## 0.2.64
 
 Status counts count each iteration once.
