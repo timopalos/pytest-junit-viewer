@@ -329,6 +329,70 @@
     return formatNumber(seconds) + " s";
   }
 
+  function scheduleFractionDigits(tests) {
+    var digits = 0;
+    var list = tests || [];
+    for (var i = 0; i < list.length; i++) {
+      var time = Number(list[i] && list[i].time) || 0;
+      if (time === Math.floor(time)) continue;
+      var text = String(time);
+      var dot = text.indexOf(".");
+      var needed = dot < 0 ? 0 : text.length - dot - 1;
+      if (needed > digits) digits = needed;
+      if (digits < 3) digits = 3;
+    }
+    if (digits > 6) digits = 6;
+    return digits;
+  }
+
+  function parseSuiteTimestamp(timestamp) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?/.exec(String(timestamp || ""));
+    if (!match) return null;
+    var fraction = match[7] ? Number("0." + match[7]) : 0;
+    return Date.UTC(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3]),
+      Number(match[4]),
+      Number(match[5]),
+      Number(match[6])
+    ) + Math.round(fraction * 1000);
+  }
+
+  function formatClock(baseMs, offsetSeconds, digits) {
+    var scaled = Math.round(offsetSeconds * Math.pow(10, digits));
+    var whole = Math.floor(scaled / Math.pow(10, digits));
+    var fraction = scaled - whole * Math.pow(10, digits);
+    var date = new Date(baseMs + whole * 1000);
+    function pad(value, width) {
+      var text = String(Math.abs(value));
+      while (text.length < width) text = "0" + text;
+      return text;
+    }
+    var stamp = date.getUTCFullYear() + "-" + pad(date.getUTCMonth() + 1, 2) + "-" + pad(date.getUTCDate(), 2) +
+      " " + pad(date.getUTCHours(), 2) + ":" + pad(date.getUTCMinutes(), 2) + ":" + pad(date.getUTCSeconds(), 2);
+    if (!digits) return stamp;
+    return stamp + "." + pad(fraction, digits);
+  }
+
+  function testSchedule(timestamp, tests) {
+    var base = parseSuiteTimestamp(timestamp);
+    if (base === null) return [];
+    var list = tests || [];
+    var digits = scheduleFractionDigits(list);
+    var rows = [];
+    var offset = 0;
+    for (var i = 0; i < list.length; i++) {
+      var duration = Number(list[i] && list[i].time) || 0;
+      rows.push({
+        start: formatClock(base, offset, digits),
+        end: formatClock(base, offset + duration, digits)
+      });
+      offset += duration;
+    }
+    return rows;
+  }
+
   function summaryOf(tests, duration) {
     var passed = 0, failed = 0, errors = 0, skipped = 0;
     for (var i = 0; i < tests.length; i++) {
@@ -1751,6 +1815,7 @@
     testVisible: testVisible,
     statusFilterCounts: statusFilterCounts,
     summaryCardFilter: summaryCardFilter,
+    testSchedule: testSchedule,
     parsePropertyQuery: parsePropertyQuery,
     propertySuggestions: propertySuggestions,
     acceptPropertySuggestion: acceptPropertySuggestion,
@@ -2428,6 +2493,13 @@
     head.appendChild(heading);
     head.appendChild(toggle);
     article.appendChild(head);
+    var schedule = state.testSchedule || [];
+    if (schedule[index]) {
+      var times = document.createElement("p");
+      times.className = "test-times";
+      times.textContent = "Start " + schedule[index].start + " · End " + schedule[index].end;
+      article.appendChild(times);
+    }
     var meta = document.createElement("p");
     meta.className = "meta";
     var status = test.status || "";
@@ -2672,6 +2744,7 @@
       return;
     }
     state.currentRun = run;
+    state.testSchedule = testSchedule(run.timestamp, tests);
     for (var i = 0; i < tests.length; i++) host.appendChild(testArticle(tests[i], i));
     applyFilter();
     refreshPropertySuggestions();

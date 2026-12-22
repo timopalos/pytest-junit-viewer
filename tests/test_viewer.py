@@ -538,6 +538,33 @@ def test_run_popup_groups_newest_day_first_and_strips_timestamp():
     assert "<select id=\"run\">" not in html
 
 
+def test_test_cards_show_start_and_end_from_the_suite_timestamp():
+    schedule = _run_page_script(
+        "testSchedule",
+        {
+            "timestamp": "2026-01-12T08:00:00",
+            "tests": [{"time": 0.012}, {"time": 0.008}, {"time": 0.001}],
+        },
+    )
+    assert schedule == [
+        {"start": "2026-01-12 08:00:00.000", "end": "2026-01-12 08:00:00.012"},
+        {"start": "2026-01-12 08:00:00.012", "end": "2026-01-12 08:00:00.020"},
+        {"start": "2026-01-12 08:00:00.020", "end": "2026-01-12 08:00:00.021"},
+    ]
+    whole = _run_page_script(
+        "testSchedule",
+        {"timestamp": "2026-01-12T08:00:00", "tests": [{"time": 1}, {"time": 2}]},
+    )
+    assert whole == [
+        {"start": "2026-01-12 08:00:00", "end": "2026-01-12 08:00:01"},
+        {"start": "2026-01-12 08:00:01", "end": "2026-01-12 08:00:03"},
+    ]
+    assert _run_page_script("testSchedule", {"timestamp": "", "tests": [{"time": 0.012}]}) == []
+    html = render_page()
+    assert "test-times" in html
+    assert "testSchedule(run.timestamp, tests)" in html
+
+
 def test_failed_error_and_skipped_cards_jump_to_the_matching_filter():
     assert _run_page_script("summaryCardFilter", {"label": "Failed"}) == "failed"
     assert _run_page_script("summaryCardFilter", {"label": "Errors"}) == "error"
@@ -1483,6 +1510,7 @@ else if (process.argv[2] === "parseTestSelection") result = context.JUnitViewer.
 else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVisible(payload.name, payload.status, payload.statusFilter, payload.selection, payload.properties, payload.query);
 else if (process.argv[2] === "statusFilterCounts") result = context.JUnitViewer.statusFilterCounts(payload.tests, payload.selection, payload.query);
 else if (process.argv[2] === "summaryCardFilter") result = context.JUnitViewer.summaryCardFilter(payload.label);
+else if (process.argv[2] === "testSchedule") result = context.JUnitViewer.testSchedule(payload.timestamp, payload.tests);
 else if (process.argv[2] === "propertySuggestions") result = context.JUnitViewer.propertySuggestions(payload.names, payload.query, payload.caret);
 else if (process.argv[2] === "acceptPropertySuggestion") result = context.JUnitViewer.acceptPropertySuggestion(payload.query, payload.caret, payload.name);
 else if (process.argv[2] === "propertyDisplayText") result = context.JUnitViewer.propertyDisplayText(payload.value);

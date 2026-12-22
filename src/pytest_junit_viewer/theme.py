@@ -269,6 +269,7 @@ article.test[data-status="error"] { border-left-color: var(--error); }
 article.test[data-status="skipped"] { border-left-color: var(--skipped); }
 .is-hidden { display: none; }
 .meta { color: var(--muted); font-size: 14px; margin: 0 0 8px; }
+.test-times { color: var(--muted); font-size: 14px; margin: 0 0 4px; }
 .measure {
   display: flex;
   flex-wrap: wrap;

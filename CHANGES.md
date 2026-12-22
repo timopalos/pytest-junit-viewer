@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.49
+
+Each test card shows the calculated start and end time.
+
+- The first test starts at the testsuite timestamp. Each later test starts after the sum of the earlier testcase times. The end time is that start plus this testcase's time.
+- Start and end sit below the test name and include seconds. A fractional testcase time keeps enough fraction that a short test does not show the same start and end.
+- A filtered-out test still counts in the sum. If the suite has no timestamp, the cards omit the times.
+
+### Regression
+
+- Test cards used to show only the duration, so the clock time of a test inside the run was not visible.
+
+### Verification
+
+- `python -m pytest`: 41 passed. In the browser with the sample evidence, `test_voltage` showed Start 2026-01-12 08:00:00.000 and End 2026-01-12 08:00:00.012. `test_current` started at that end, 2026-01-12 08:00:00.012, and ended at 2026-01-12 08:00:00.020. Both times sat below the test name. The Failed filter kept the same times on `test_voltage`.
+
 ## 0.2.48
 
 Failed, Errors, and Skipped summary cards jump to the matching tests filter.
