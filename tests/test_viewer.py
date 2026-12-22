@@ -1695,6 +1695,7 @@ else if (process.argv[2] === "histogram") result = context.JUnitViewer.histogram
 else if (process.argv[2] === "histogramZoomRange") result = context.JUnitViewer.histogramZoomRange(payload.marks, payload.dataLo, payload.dataHi);
 else if (process.argv[2] === "nextHistogramZoom") result = context.JUnitViewer.nextHistogramZoom(payload.zoomed, payload.hasRange);
 else if (process.argv[2] === "overlayHistogram") result = context.JUnitViewer.overlayHistogram(payload.series, payload.scale);
+else if (process.argv[2] === "bootOverlay") result = context.JUnitViewer.bootOverlay(payload.series);
 else if (process.argv[2] === "overlayChoices") result = context.JUnitViewer.overlayChoices(payload.names, payload.view, payload.selected);
 else if (process.argv[2] === "histogramStats") result = context.JUnitViewer.histogramStats(payload.values);
 else if (process.argv[2] === "barFraction") result = context.JUnitViewer.barFraction(payload.count, payload.peak, payload.logScale);
@@ -2083,3 +2084,13 @@ def test_ipmi_sel_histogram_uses_boot_state_step_times():
     assert by_name["0x0005"] == [26]
     assert by_name["0x0006"] == [28]
     assert by_name["odf_seconds"] == [12]
+    overlay = _run_page_script("bootOverlay", {"series": series})
+    names = [item["name"] for item in overlay]
+    colors = [item["color"] for item in overlay]
+    assert names == ["0x0003", "0x0004", "0x0005", "0x0006"]
+    assert len(set(colors)) == 4
+    svg = _run_page_script("overlayHistogram", {"series": overlay, "scale": "linear"})
+    for color in colors:
+        assert color in svg
+    html = render_page()
+    assert "boot-legend" in html

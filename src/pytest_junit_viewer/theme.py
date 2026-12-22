@@ -365,6 +365,21 @@ button.zoom-tool.is-active { border-color: var(--measured); }
   gap: 8px;
 }
 .dynamic-legend .dynamic-remove { margin-left: auto; }
+.boot-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+  color: var(--text);
+}
+.boot-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.boot-legend span,
 .dynamic-legend span {
   display: inline-block;
   width: 12px;

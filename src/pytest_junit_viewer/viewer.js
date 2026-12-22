@@ -1941,6 +1941,7 @@
     quickRangeMarks: quickRangeMarks,
     quickQueryHoverValue: quickQueryHoverValue,
     overlayHistogram: overlayHistogram,
+    bootOverlay: bootOverlay,
     overlayChoices: overlayChoices,
     normalizeView: normalizeView,
     rebuildRunXml: rebuildRunXml
@@ -2988,12 +2989,36 @@
     });
   }
 
+  function bootOverlay(series) {
+    var overlay = [];
+    var list = series || [];
+    for (var i = 0; i < list.length; i++) {
+      if (!list[i] || !isIpmiSel(list[i].source || "")) continue;
+      if (!list[i].values || !list[i].values.length) continue;
+      overlay.push({
+        name: list[i].name,
+        values: list[i].values,
+        color: OVERLAY_COLORS[overlay.length % OVERLAY_COLORS.length],
+        source: list[i].source
+      });
+    }
+    return overlay;
+  }
+
   function drawHistograms(host, series, scope) {
     host.innerHTML = "";
     var drawn = 0;
+    var bootDrawn = {};
     for (var i = 0; i < series.length; i++) {
       if (isHidden(series[i].source || series[i].name)) continue;
       if (!series[i].values.length) continue;
+      if (isIpmiSel(series[i].source || "")) {
+        if (bootDrawn[series[i].source]) continue;
+        bootDrawn[series[i].source] = true;
+        drawBootHistogram(host, series, series[i].source, scope);
+        drawn += 1;
+        continue;
+      }
       var block = document.createElement("div");
       block.className = "panel histogram-card";
       var title = document.createElement("h3");
@@ -3018,6 +3043,50 @@
       drawn += 1;
     }
     if (!drawn) host.textContent = "No numeric property values for this classname.";
+  }
+
+  function drawBootHistogram(host, series, source, scope) {
+    var overlay = [];
+    for (var i = 0; i < series.length; i++) {
+      if (series[i].source !== source || !series[i].values.length) continue;
+      overlay.push({
+        name: series[i].name,
+        values: series[i].values,
+        color: OVERLAY_COLORS[overlay.length % OVERLAY_COLORS.length]
+      });
+    }
+    if (!overlay.length) return;
+    var block = document.createElement("div");
+    block.className = "panel histogram-card";
+    var title = document.createElement("h3");
+    title.textContent = source;
+    var legend = document.createElement("ul");
+    legend.className = "boot-legend";
+    var allValues = [];
+    for (var n = 0; n < overlay.length; n++) {
+      var entry = document.createElement("li");
+      var swatch = document.createElement("span");
+      swatch.style.background = overlay[n].color;
+      entry.appendChild(swatch);
+      entry.appendChild(document.createTextNode(overlay[n].name + "  " + histogramMetricsText(overlay[n].values)));
+      legend.appendChild(entry);
+      allValues = allValues.concat(overlay[n].values);
+    }
+    var chart = document.createElement("div");
+    chart.className = "chart";
+    var key = scope + ":" + source;
+    chart.innerHTML = overlayHistogram(overlay, state.logScale ? "log" : "linear", zoomRangeFor(key, allValues));
+    var svg = chart.querySelector("svg");
+    if (svg) {
+      attachHistogramPointer(svg);
+      attachQuickQuery(svg, key, overlay[0].name);
+    }
+    block.appendChild(title);
+    block.appendChild(legend);
+    addHistogramTools(block, chart, key, overlay[0].name);
+    block.appendChild(chart);
+    bindHistogramCard(block, chart, key);
+    host.appendChild(block);
   }
 
   function addHistogramTools(block, chart, key, propertyName) {

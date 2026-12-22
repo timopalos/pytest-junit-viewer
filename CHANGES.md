@@ -1,5 +1,24 @@
 # Changes
 
+## 0.2.70
+
+Boot State series share one colored ipmi_sel histogram.
+
+- The step series stay the same: first Boot State is the origin, each later Boot State is seconds until asserted, named by hex.
+- Those series are drawn on one histogram, each in a different color.
+- A legend lists the color and hex name for each series, with that series metrics.
+- Across runs and This run keep collapse, linear/log, and quick query.
+- Other properties keep their current histogram colors.
+
+### Regression
+
+- 0.2.69 drew each Boot State as its own card, and an earlier build drew every step in one blue series. The steps were not shown together in different colors.
+
+### Verification
+
+- `python -m pytest`: 57 passed.
+- The sample legend listed `0x0003`, `0x0004`, `0x0005`, and `0x0006`, each with its own color. The expanded chart used those four colors.
+
 ## 0.2.69
 
 Each following Boot State has its own ipmi_sel histogram series.
