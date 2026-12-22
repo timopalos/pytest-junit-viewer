@@ -2063,18 +2063,16 @@
           toggleFavourite(this.getAttribute("data-run-id"));
         });
         line.appendChild(button);
-        if (data.folderPath) {
-          var folder = document.createElement("button");
-          folder.type = "button";
-          folder.className = "run-folder";
-          folder.setAttribute("data-run-id", row.id || "");
-          setToolIcon(folder, "Open run folder", TOOL_ICONS.folder);
-          folder.addEventListener("click", function (event) {
-            event.stopPropagation();
-            openRunFolder(this.getAttribute("data-run-id"));
-          });
-          line.appendChild(folder);
-        }
+        var folder = document.createElement("button");
+        folder.type = "button";
+        folder.className = "run-folder";
+        folder.setAttribute("data-run-id", row.id || "");
+        setToolIcon(folder, "Open run folder", TOOL_ICONS.folder);
+        folder.addEventListener("click", function (event) {
+          event.stopPropagation();
+          openRunFolder(this.getAttribute("data-run-id"));
+        });
+        line.appendChild(folder);
         line.appendChild(star);
         list.appendChild(line);
       }
@@ -3447,10 +3445,37 @@
       readJob(jobs[j], function (item) {
         payload.push(item);
         pending -= 1;
-        if (pending === 0) loadModel(buildModel(payload), folderLabel);
+        if (pending === 0) {
+          loadModel(buildModel(payload), folderLabel);
+          locateEvidencePath(folderLabel, jobs);
+        }
       });
     }
   });
+
+  function locateEvidencePath(folderLabel, jobs) {
+    var files = [];
+    for (var i = 0; i < jobs.length; i++) {
+      files.push({
+        path: jobs[i].path,
+        size: jobs[i].file && typeof jobs[i].file.size === "number" ? jobs[i].file.size : null
+      });
+    }
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", "http://127.0.0.1:8766/locate-folder");
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.onload = function () {
+      if (xhr.status !== 200) return;
+      try {
+        var payload = JSON.parse(xhr.responseText);
+      } catch (err) {
+        return;
+      }
+      if (!payload.path) return;
+      data.folderPath = payload.path;
+    };
+    xhr.send(JSON.stringify({ name: folderLabel, files: files }));
+  }
 
   function readJob(job, done) {
     var reader = new FileReader();

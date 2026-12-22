@@ -663,6 +663,27 @@ def test_open_folder_reports_a_missing_path_and_a_bad_run(tmp_path: Path):
     assert html.index('id="run-folder-note"') > html.index('id="run-popup"')
 
 
+def test_helper_locates_the_picked_evidence_folder():
+    from pytest_junit_viewer.helper import locate_evidence_folder
+
+    files = []
+    for path in sorted(EVIDENCE.rglob("*")):
+        if path.is_file() and path.name.lower() in {"junit.xml", "pytest.xml", "results.xml"}:
+            files.append(
+                {
+                    "path": "evidence/" + path.relative_to(EVIDENCE).as_posix(),
+                    "size": path.stat().st_size,
+                }
+            )
+    found = locate_evidence_folder("evidence", files, roots=[ROOT])
+    assert found == EVIDENCE.resolve()
+    html = render_page()
+    assert "locateEvidencePath" in html
+    assert "http://127.0.0.1:8766/locate-folder" in html
+    assert "chooseEvidenceFolder" not in html
+    assert 'label[for="folder"]' not in html or 'for="folder"' in html
+
+
 def test_choose_folder_falls_back_when_the_helper_cannot_supply_a_path():
     html = render_page()
     assert 'label[for="folder"]' in html

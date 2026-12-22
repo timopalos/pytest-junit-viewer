@@ -62,6 +62,91 @@ def evidence_payload(root: Path) -> dict[str, object]:
     return {"path": str(folder), "label": folder.name, "files": files}
 
 
+_SKIP_DIR_NAMES = frozenset({
+    ".git",
+    ".cache",
+    "node_modules",
+    "AppData",
+    "Windows",
+    "$Recycle.Bin",
+})
+
+
+def locate_evidence_folder(
+    name: str,
+    files: list[dict[str, object]],
+    roots: list[Path] | None = None,
+) -> Path | None:
+    """Find the picked evidence folder from its name and report file sizes."""
+    if not isinstance(name, str) or not name.strip() or "/" in name or "\\" in name:
+        return None
+    wanted = _relative_reports(name, files)
+    if not wanted:
+        return None
+    for root in roots or _search_roots():
+        found = _find_named_folder(Path(root), name.strip(), wanted)
+        if found is not None:
+            return found
+    return None
+
+
+def _relative_reports(name: str, files: list[dict[str, object]]) -> list[tuple[str, int | None]]:
+    wanted: list[tuple[str, int | None]] = []
+    prefix = name.strip() + "/"
+    for item in files or []:
+        if not isinstance(item, dict):
+            continue
+        path = str(item.get("path") or "").replace("\\", "/")
+        if path.startswith(prefix):
+            path = path[len(prefix):]
+        if not path or path.startswith("../"):
+            continue
+        size = item.get("size")
+        wanted.append((path, int(size) if isinstance(size, int) else None))
+    return wanted
+
+
+def _search_roots() -> list[Path]:
+    roots = [Path.cwd(), Path.home()]
+    if sys.platform == "win32":
+        for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ":
+            drive = Path(f"{letter}:/")
+            if drive.exists():
+                roots.append(drive)
+    unique: list[Path] = []
+    seen: set[str] = set()
+    for root in roots:
+        key = str(root)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(root)
+    return unique
+
+
+def _find_named_folder(root: Path, name: str, wanted: list[tuple[str, int | None]]) -> Path | None:
+    if not root.exists():
+        return None
+    for dirpath, dirnames, _filenames in os.walk(root, followlinks=False):
+        dirnames[:] = [item for item in dirnames if item not in _SKIP_DIR_NAMES and not item.startswith(".")]
+        current = Path(dirpath)
+        if current.name != name:
+            continue
+        if _folder_matches(current, wanted):
+            return current.resolve()
+    return None
+
+
+def _folder_matches(folder: Path, wanted: list[tuple[str, int | None]]) -> bool:
+    for relative, size in wanted:
+        candidate = folder / relative
+        if not candidate.is_file():
+            return False
+        if size is not None and candidate.stat().st_size != size:
+            return False
+    return True
+
+
 def run_folder(root: Path, run_id: str) -> Path:
     """Resolve one run folder inside the chosen evidence folder."""
     if not isinstance(run_id, str) or not run_id.strip():
@@ -286,6 +371,20 @@ def start_helper(
                     return
                 chosen["root"] = Path(str(body["path"]))
                 self._send(200, json.dumps(body).encode("utf-8"), "application/json; charset=utf-8")
+                return
+            if route == "/locate-folder":
+                try:
+                    payload = self._json()
+                except ValueError as exc:
+                    self._send(400, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+                    return
+                files = payload.get("files") if isinstance(payload.get("files"), list) else []
+                found = locate_evidence_folder(str(payload.get("name") or ""), files)
+                if found is None:
+                    self._send(404, b"Evidence folder path was not found", "text/plain; charset=utf-8")
+                    return
+                chosen["root"] = found
+                self._send(200, json.dumps({"path": str(found)}).encode("utf-8"), "application/json; charset=utf-8")
                 return
             if route == "/open-folder":
                 try:

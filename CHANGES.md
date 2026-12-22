@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.56
+
+The runs popup can open a run folder after the browser folder picker.
+
+- The yellow Choose evidence folder button still opens the browser folder picker directly.
+- After that load, the helper finds the absolute evidence path from the folder name and the report file sizes.
+- Each runs popup row shows the folder icon immediately left of the star. A click opens that run folder, or the popup shows an error if it cannot.
+
+### Regression
+
+- After the picker was restored, the browser did not expose the absolute path, so the runs popup folder icon stayed hidden.
+
+### Verification
+
+- `python -m pytest`: 46 passed. In the browser, the yellow Choose evidence folder button opened the picker and loaded the sample evidence. The helper then found `/workspace/samples/evidence` from the folder name and report file sizes. Each runs popup row showed the folder icon immediately left of the star. A click on `2026-01-12` left the popup open, kept the selected run, and left the star unchanged. Windows File Explorer itself was not available on this machine.
+
 ## 0.2.55
 
 The yellow Choose evidence folder button opens the folder picker again.
