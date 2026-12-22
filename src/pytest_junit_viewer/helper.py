@@ -62,6 +62,15 @@ def evidence_payload(root: Path) -> dict[str, object]:
     return {"path": str(folder), "label": folder.name, "files": files}
 
 
+def evidence_matches(root: Path, name: str, files: list[dict[str, object]]) -> bool:
+    """True when this folder is the evidence folder that was loaded."""
+    folder = Path(root)
+    if not folder.is_dir() or folder.name != name:
+        return False
+    wanted = _relative_reports(name, files)
+    return bool(wanted) and _folder_matches(folder, wanted)
+
+
 def locate_evidence_folder(
     name: str,
     files: list[dict[str, object]],
@@ -319,6 +328,18 @@ def pick_evidence_folder() -> Path | None:
     raise RuntimeError("No folder dialog is available")
 
 
+def _helper_is_current(port: int) -> bool:
+    from urllib.request import urlopen
+
+    try:
+        with urlopen(f"http://{HELPER_HOST}:{port}/build", timeout=0.5) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (OSError, ValueError, json.JSONDecodeError):
+        return False
+    current = installed_build()
+    return payload.get("version") == current.get("version") and payload.get("revision") == current.get("revision")
+
+
 def _stop_helper(port: int) -> None:
     """Stop a helper on this port when it is an older pytest-junit-viewer helper."""
     import os
@@ -396,7 +417,7 @@ def ensure_view_writer(
     import time
 
     url = f"http://{HELPER_HOST}:{port}/view"
-    if _accepts(url) and _accepts(f"http://{HELPER_HOST}:{port}/choose-folder"):
+    if _accepts(url) and _helper_is_current(port):
         return None
     if _accepts(url):
         _stop_helper(port)
@@ -476,6 +497,28 @@ def start_helper(
                     return
                 chosen["root"] = Path(str(body["path"]))
                 self._send(200, json.dumps(body).encode("utf-8"), "application/json; charset=utf-8")
+                return
+            if route == "/confirm-folder":
+                try:
+                    payload = self._json()
+                except ValueError as exc:
+                    self._send(400, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+                    return
+                files = payload.get("files") if isinstance(payload.get("files"), list) else []
+                name = str(payload.get("name") or "")
+                try:
+                    root = Path(payload["path"]) if payload.get("path") else pick_evidence_folder()
+                except (OSError, RuntimeError) as exc:
+                    self._send(400, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+                    return
+                if root is None:
+                    self._send(200, json.dumps({"cancelled": True}).encode("utf-8"), "application/json; charset=utf-8")
+                    return
+                if not evidence_matches(root, name, files):
+                    self._send(400, b"That folder is not the loaded evidence folder", "text/plain; charset=utf-8")
+                    return
+                chosen["root"] = Path(root).resolve()
+                self._send(200, json.dumps({"path": str(chosen["root"])}).encode("utf-8"), "application/json; charset=utf-8")
                 return
             if route == "/locate-folder":
                 try:

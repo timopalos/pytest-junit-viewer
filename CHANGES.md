@@ -1,5 +1,22 @@
 # Changes
 
+## 0.2.59
+
+The folder icon asks for the evidence folder when the path is not known.
+
+- The browser picker still does not give the absolute path. The earlier locate guesses can miss the folder, and then the popup said the evidence folder could not be located.
+- A folder icon click now asks for that same evidence folder when the path is not known, checks that it matches the loaded reports, and opens the original run folder.
+- If that choice is cancelled or does not match, the popup says the path is not known and to choose the same evidence folder.
+- The yellow Choose evidence folder button still opens the browser picker directly. Starting the viewer replaces a helper from an older build.
+
+### Regression
+
+- 0.2.58 guessed the evidence path from Edge preferences, the Windows search index, recent shortcuts, and a shallow set of parents. Those guesses were not checked on Windows, and a miss still showed "The evidence folder could not be located."
+
+### Verification
+
+- `python -m pytest`: 47 passed. Locate still missed `/tmp/deep/place/bench-evidence`. After the picker load, the folder icon click showed "The evidence folder path is not known. Choose the same evidence folder to open this run." because this machine has no folder dialog. Confirming that same folder returned its path, and opening the original run folder `chat.da54.fullcoldstart-20261218T132231-329d7b` succeeded. The yellow button still opened the browser picker. Windows File Explorer and the Windows folder dialog were not checked on this machine.
+
 ## 0.2.58
 
 The folder icon opens the original run folder after the evidence path is found.

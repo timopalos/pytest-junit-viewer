@@ -663,6 +663,27 @@ def test_open_folder_reports_a_missing_path_and_a_bad_run(tmp_path: Path):
     assert html.index('id="run-folder-note"') > html.index('id="run-popup"')
 
 
+def test_confirm_folder_accepts_the_picked_evidence_folder(tmp_path: Path):
+    from pytest_junit_viewer.helper import evidence_matches
+
+    files = []
+    for path in sorted(EVIDENCE.rglob("*")):
+        if path.is_file() and path.name.lower() in {"junit.xml", "pytest.xml", "results.xml"}:
+            files.append(
+                {
+                    "path": "evidence/" + path.relative_to(EVIDENCE).as_posix(),
+                    "size": path.stat().st_size,
+                }
+            )
+    assert evidence_matches(EVIDENCE, "evidence", files) is True
+    assert evidence_matches(tmp_path, "evidence", files) is False
+    html = render_page()
+    assert "confirmEvidencePath" in html
+    assert "http://127.0.0.1:8766/confirm-folder" in html
+    assert "Choose the same evidence folder to open this run." in html
+    assert "chooseEvidenceFolder" not in html
+
+
 def test_helper_locates_the_picked_evidence_folder():
     from pytest_junit_viewer.helper import locate_evidence_folder
 

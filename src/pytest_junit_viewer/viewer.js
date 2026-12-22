@@ -3408,7 +3408,7 @@
       return;
     }
     if (!data.folderPath) {
-      showRunFolderError(state.folderLookup === "failed" ? "The evidence folder could not be located." : "The run folder could not be opened.");
+      confirmEvidencePath(runId);
       return;
     }
     var xhr = new XMLHttpRequest();
@@ -3462,6 +3462,31 @@
     }
   });
 
+  function confirmEvidencePath(runId) {
+    var files = state.evidenceFiles || [];
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", "http://127.0.0.1:8766/confirm-folder");
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.onload = function () {
+      var payload = null;
+      try {
+        payload = JSON.parse(xhr.responseText);
+      } catch (err) {
+        payload = null;
+      }
+      if (xhr.status !== 200 || !payload || !payload.path) {
+        showRunFolderError("The evidence folder path is not known. Choose the same evidence folder to open this run.");
+        return;
+      }
+      data.folderPath = payload.path;
+      openRunFolder(runId);
+    };
+    xhr.onerror = function () {
+      showRunFolderError("The evidence folder path is not known. Choose the same evidence folder to open this run.");
+    };
+    xhr.send(JSON.stringify({ name: data.folderLabel, files: files }));
+  }
+
   function locateEvidencePath(folderLabel, jobs) {
     var files = [];
     for (var i = 0; i < jobs.length; i++) {
@@ -3506,6 +3531,8 @@
       }
     };
     xhr.send(JSON.stringify({ name: folderLabel, files: files }));
+    state.evidenceFiles = files;
+    data.folderLabel = folderLabel;
   }
 
   function readJob(job, done) {
