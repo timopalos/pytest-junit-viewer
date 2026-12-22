@@ -79,8 +79,19 @@ def locate_evidence_folder(
         return None
     folder_name = name.strip()
     for candidate in _candidate_folders(folder_name, roots):
-        if candidate.name == folder_name and _folder_matches(candidate, wanted):
-            return candidate.resolve()
+        matched = _matching_folder(candidate, folder_name, wanted)
+        if matched is not None:
+            return matched
+    return None
+
+
+def _matching_folder(candidate: Path, name: str, wanted: list[tuple[str, int | None]]) -> Path | None:
+    folder = Path(candidate)
+    if folder.name == name and _folder_matches(folder, wanted):
+        return folder.resolve()
+    child = folder / name
+    if child.name == name and _folder_matches(child, wanted):
+        return child.resolve()
     return None
 
 
@@ -103,6 +114,8 @@ def _relative_reports(name: str, files: list[dict[str, object]]) -> list[tuple[s
 def _candidate_folders(name: str, roots: list[Path] | None) -> list[Path]:
     candidates: list[Path] = []
     if roots is None:
+        candidates.extend(_browser_last_directories())
+        candidates.extend(_indexed_folders(name))
         candidates.extend(_recent_folder_targets())
         roots = _likely_parents()
     for root in roots:
@@ -132,6 +145,71 @@ def _likely_parents() -> list[Path]:
     home = Path.home()
     parents = [Path.cwd(), home, home / "Desktop", home / "Documents", home / "Downloads"]
     return parents
+
+
+def _browser_last_directories() -> list[Path]:
+    """Read the last folder chosen in Edge or Chrome, including file:// pages."""
+    home = Path.home()
+    local = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
+    roots = [
+        local / "Microsoft" / "Edge" / "User Data",
+        local / "Google" / "Chrome" / "User Data",
+        home / ".config" / "microsoft-edge",
+        home / ".config" / "google-chrome",
+    ]
+    found: list[Path] = []
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for prefs in root.glob("*/Preferences"):
+            directory = _preference_directory(prefs)
+            if directory is not None:
+                found.append(directory)
+    return found
+
+
+def _preference_directory(prefs: Path) -> Path | None:
+    try:
+        payload = json.loads(prefs.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    selectfile = payload.get("selectfile") if isinstance(payload, dict) else None
+    if not isinstance(selectfile, dict):
+        return None
+    directory = selectfile.get("last_directory")
+    if not isinstance(directory, str) or not directory.strip():
+        return None
+    return Path(directory)
+
+
+def _indexed_folders(name: str) -> list[Path]:
+    if sys.platform != "win32" or not name:
+        return []
+    safe = name.replace("'", "''")
+    command = [
+        "powershell",
+        "-NoProfile",
+        "-Command",
+        (
+            "$con = New-Object -ComObject ADODB.Connection; "
+            "$rs = New-Object -ComObject ADODB.Recordset; "
+            "$con.Open(\"Provider=Search.CollatorDSO;Extended Properties='Application=Windows';\"); "
+            "$rs.Open(\"SELECT System.ItemPathDisplay FROM SYSTEMINDEX WHERE System.FileName = '"
+            + safe
+            + "' AND System.ItemType = 'Directory'\", $con); "
+            "while (-not $rs.EOF) { $rs.Fields.Item('System.ItemPathDisplay').Value; $rs.MoveNext() }"
+        ),
+    ]
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, check=False, timeout=8)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    folders: list[Path] = []
+    for line in (completed.stdout or "").splitlines():
+        text = line.strip()
+        if text:
+            folders.append(Path(text))
+    return folders
 
 
 def _recent_folder_targets() -> list[Path]:

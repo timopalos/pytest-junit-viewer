@@ -677,6 +677,20 @@ def test_helper_locates_the_picked_evidence_folder():
             )
     found = locate_evidence_folder("evidence", files, roots=[ROOT])
     assert found == EVIDENCE.resolve()
+    groups = _run_page_script(
+        "groupRuns",
+        {
+            "runs": [
+                {
+                    "label": "chat.da54.fullcoldstart-20261218T132231-329d7b",
+                    "timestamp": "",
+                    "hostname": "bench",
+                }
+            ]
+        },
+    )
+    assert groups[0]["rows"][0]["text"] == "13:22:31 chat.da54.fullcoldstart bench"
+    assert groups[0]["rows"][0]["id"] == "chat.da54.fullcoldstart-20261218T132231-329d7b"
     html = render_page()
     assert "locateEvidencePath" in html
     assert "http://127.0.0.1:8766/locate-folder" in html

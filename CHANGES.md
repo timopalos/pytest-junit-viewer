@@ -1,5 +1,22 @@
 # Changes
 
+## 0.2.58
+
+The folder icon opens the original run folder after the evidence path is found.
+
+- The runs popup still prints the altered run name. The folder icon opens the original folder name on disk.
+- Locate uses the original evidence folder name from the picker, not the altered popup label.
+- After the browser picker, the helper also checks the last folder Edge or Chrome recorded, and the Windows search index. It still does not walk every drive.
+- A failed lookup still shows "The evidence folder could not be located." in the runs popup. The yellow Choose evidence folder button still opens the browser picker directly.
+
+### Regression
+
+- 0.2.57 only looked in recent shortcuts and a shallow set of parents. An evidence folder outside those places made the folder icon say the evidence folder could not be located.
+
+### Verification
+
+- `python -m pytest`: 46 passed. The popup label `13:22:31 chat.da54.fullcoldstart bench` kept the original folder name `chat.da54.fullcoldstart-20261218T132231-329d7b`. After the picker load, the folder icon click sent that original folder name and opened it. Locate still uses the original evidence folder name. A folder outside the shallow parents is found when the browser's last directory or the Windows search index points at it. Windows File Explorer, Edge preferences, and the Windows search index were not available on this machine.
+
 ## 0.2.57
 
 The evidence path is found without walking every drive.
