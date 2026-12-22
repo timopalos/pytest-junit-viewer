@@ -1922,11 +1922,11 @@ def test_iteration_property_counts_distinct_iterations():
     )
     by_label = {run["label"]: run for run in model["runs"]}
     summary = by_label["shared"]["summary"]
-    assert summary["passed"] == 2
+    assert summary["passed"] == 1
     assert summary["failed"] == 1
     assert summary["errors"] == 1
     assert summary["skipped"] == 1
-    assert summary["total"] == 5
+    assert summary["total"] == 4
     assert by_label["plain"]["summary"]["passed"] == 1
     assert by_label["plain"]["summary"]["failed"] == 1
     assert by_label["plain"]["summary"]["total"] == 2
@@ -1934,10 +1934,47 @@ def test_iteration_property_counts_distinct_iterations():
         "statusFilterCounts",
         {"tests": by_label["shared"]["tests"], "selection": "", "query": ""},
     )
-    assert counts == {"all": 5, "passed": 2, "failed": 1, "error": 1, "skipped": 1}
+    assert counts == {"all": 4, "passed": 1, "failed": 1, "error": 1, "skipped": 1}
     groups = _run_page_script("groupRuns", {"runs": model["runs"]})
     rows = {row["id"]: row for group in groups for row in group["rows"]}
-    assert rows["shared"]["passed"] == 2
+    assert rows["shared"]["passed"] == 1
     assert rows["shared"]["other"] == 3
     assert rows["plain"]["passed"] == 1
     assert rows["plain"]["other"] == 1
+
+
+def test_following_testcases_belong_to_the_coldstart_iteration():
+    report = """<?xml version="1.0" encoding="utf-8"?>
+<testsuite name="pytest" tests="6" timestamp="2026-12-18T13:22:31" hostname="bench">
+  <testcase classname="bench" name="test_before" time="0.01"/>
+  <testcase classname="bench" name="test_coldstart" time="0.01">
+    <properties><property name="coldstart_iteration" value="1"/></properties>
+  </testcase>
+  <testcase classname="bench" name="test_fan_tray_after_coldstart[coldstart-run-01-FAN1]" time="0.01"/>
+  <testcase classname="bench" name="test_fan_tray_after_coldstart[coldstart-run-01-FAN2]" time="0.01">
+    <failure message="fan">failed</failure>
+  </testcase>
+  <testcase classname="bench" name="test_fan_tray_after_coldstart[coldstart-run-01-FAN3]" time="0.01"/>
+  <testcase classname="bench" name="test_fan_tray_after_coldstart[coldstart-run-01-FAN4]" time="0.01"/>
+</testsuite>
+"""
+    model = _run_page_script(
+        "buildModel",
+        {"files": [{"path": "evidence/coldstart/junit.xml", "text": report}]},
+    )
+    run = model["runs"][0]
+    summary = run["summary"]
+    assert summary["passed"] == 1
+    assert summary["failed"] == 1
+    assert summary["errors"] == 0
+    assert summary["skipped"] == 0
+    assert summary["total"] == 2
+    counts = _run_page_script(
+        "statusFilterCounts",
+        {"tests": run["tests"], "selection": "", "query": ""},
+    )
+    assert counts == {"all": 2, "passed": 1, "failed": 1, "error": 0, "skipped": 0}
+    groups = _run_page_script("groupRuns", {"runs": model["runs"]})
+    row = groups[0]["rows"][0]
+    assert row["passed"] == 1
+    assert row["other"] == 1

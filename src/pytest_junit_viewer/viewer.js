@@ -431,18 +431,20 @@
     var order = [];
     var singles = [];
     var list = tests || [];
+    var current = null;
     for (var i = 0; i < list.length; i++) {
       var test = list[i] || {};
       var key = iterationValue(test);
-      if (key === null) {
+      if (key !== null) current = key;
+      if (current === null) {
         singles.push(test.status || "passed");
         continue;
       }
-      if (!groups[key]) {
-        groups[key] = test.status || "passed";
-        order.push(key);
+      if (!groups[current]) {
+        groups[current] = test.status || "passed";
+        order.push(current);
       } else {
-        groups[key] = worseStatus(groups[key], test.status || "passed");
+        groups[current] = worseStatus(groups[current], test.status || "passed");
       }
     }
     var counts = { passed: 0, failed: 0, error: 0, skipped: 0, all: 0 };

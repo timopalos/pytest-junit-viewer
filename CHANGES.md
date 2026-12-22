@@ -1,5 +1,25 @@
 # Changes
 
+## 0.2.66
+
+Testcases after an iteration property count as that iteration.
+
+- Testcases are walked in document order. A property whose name ends in `iteration`, such as `coldstart_iteration`, starts an iteration. A name such as `iterations` does not.
+- Following testcases with no iteration property belong to the current iteration and are not counted separately.
+- A later testcase with an iteration value starts the next iteration. The same iteration value counts once.
+- The iteration uses the worst status: failed, else error, else skipped, else passed only when every testcase in it passed.
+- Testcases before any iteration property still count as their own result.
+- Status buttons, Total, summary cards, and the runs popup counts use this rule.
+
+### Regression
+
+- 0.2.64 counted a testcase with no iteration property as its own result even when it followed a testcase that started an iteration. In Timo's report, `test_fan_tray_after_coldstart` cases after `coldstart_iteration` were counted separately.
+
+### Verification
+
+- `python -m pytest`: 54 passed.
+- A sample with one earlier testcase, then `coldstart_iteration` 1, then FAN1 through FAN4 with FAN2 failed, counted Passed 1, Failed 1, Total 2.
+
 ## 0.2.65
 
 The runs popup has an XML icon and a folder icon beside the star.
