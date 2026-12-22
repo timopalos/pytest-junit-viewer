@@ -474,6 +474,41 @@ def test_run_popup_groups_newest_day_first_and_strips_timestamp():
     assert benched[0]["rows"][0]["text"] == "13:22:31 chat.da54.fullcoldstart bench"
     assert benched[1]["rows"][0]["text"] == "08:00:00 other rack-a"
     assert benched[2]["rows"][0]["text"] == "plain-folder"
+    counted = _run_page_script(
+        "groupRuns",
+        {
+            "runs": [
+                {
+                    "label": "plain-folder",
+                    "timestamp": "",
+                    "hostname": "bench",
+                    "summary": {"passed": 1, "failed": 1, "errors": 1, "skipped": 0},
+                },
+                {
+                    "label": "all-passed",
+                    "timestamp": "",
+                    "summary": {"passed": 2, "failed": 0, "errors": 0, "skipped": 0},
+                },
+                {
+                    "label": "none-passed",
+                    "timestamp": "",
+                    "summary": {"passed": 0, "failed": 0, "errors": 0, "skipped": 1},
+                },
+            ]
+        },
+    )
+    by_id = {row["id"]: row for group in counted for row in group["rows"]}
+    assert by_id["plain-folder"]["text"] == "plain-folder bench"
+    assert by_id["plain-folder"]["passed"] == 1
+    assert by_id["plain-folder"]["other"] == 2
+    assert by_id["all-passed"]["passed"] == 2
+    assert by_id["all-passed"]["other"] == 0
+    assert by_id["none-passed"]["passed"] == 0
+    assert by_id["none-passed"]["other"] == 1
+    assert _run_page_script(
+        "runOutcomeCounts",
+        {"run": {"summary": {"passed": 4, "failed": 1, "errors": 0, "skipped": 2}}},
+    ) == {"passed": 4, "other": 3}
     sample = _run_page_script("parseXml", {"text": (EVIDENCE / "2026-01-10" / "junit.xml").read_text(encoding="utf-8")})
     assert sample["hostname"] == "bench"
     assert _run_page_script("benchValue", {"run": {"hostname": "bench", "suiteProperties": [], "tests": []}}) == "bench"
@@ -493,6 +528,11 @@ def test_run_popup_groups_newest_day_first_and_strips_timestamp():
     assert "markSelectedRun();" in html
     assert 'id="run-trigger"' in html
     assert 'id="run-popup"' in html
+    assert "run-passed" in html
+    assert "run-other" in html
+    assert ".run-passed { color: var(--passed); }" in html
+    assert ".run-other { color: var(--failed); }" in html
+    assert 'button.setAttribute("data-run-label", row.text)' in html
     assert 'id="run-close"' in html
     assert 'id="run-backdrop"' in html
     assert "<select id=\"run\">" not in html
@@ -1423,6 +1463,7 @@ else if (process.argv[2] === "visibleCardProperties") result = context.JUnitView
 else if (process.argv[2] === "testNumber") result = context.JUnitViewer.testNumber(payload.name);
 else if (process.argv[2] === "parseRunId") result = context.JUnitViewer.parseRunId(payload.label);
 else if (process.argv[2] === "groupRuns") result = context.JUnitViewer.groupRuns(payload.runs);
+else if (process.argv[2] === "runOutcomeCounts") result = context.JUnitViewer.runOutcomeCounts(payload.run);
 else if (process.argv[2] === "benchValue") result = context.JUnitViewer.benchValue(payload.run);
 else if (process.argv[2] === "parseTestSelection") result = context.JUnitViewer.parseTestSelection(payload.text);
 else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVisible(payload.name, payload.status, payload.statusFilter, payload.selection, payload.properties, payload.query);

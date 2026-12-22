@@ -1071,6 +1071,13 @@
     };
   }
 
+  function runOutcomeCounts(run) {
+    var summary = (run && run.summary) || {};
+    var passed = Number(summary.passed) || 0;
+    var other = (Number(summary.failed) || 0) + (Number(summary.errors) || 0) + (Number(summary.skipped) || 0);
+    return { passed: passed, other: other };
+  }
+
   function groupRuns(runs) {
     var items = [];
     var list = runs || [];
@@ -1081,9 +1088,12 @@
       var text = parsed ? parsed.time + " " + parsed.name : label;
       var bench = benchValue(list[i]);
       if (bench) text += " " + bench;
+      var counts = runOutcomeCounts(list[i]);
       items.push({
         index: i,
         text: text,
+        passed: counts.passed,
+        other: counts.other,
         date: parsed ? parsed.date : suiteDate(list[i].timestamp),
         sortKey: sortKey || ""
       });
@@ -1102,6 +1112,8 @@
       groups[groups.length - 1].rows.push({
         index: items[j].index,
         text: items[j].text,
+        passed: items[j].passed,
+        other: items[j].other,
         id: list[items[j].index].label || ""
       });
     }
@@ -1726,6 +1738,7 @@
     testNumber: testNumber,
     parseRunId: parseRunId,
     groupRuns: groupRuns,
+    runOutcomeCounts: runOutcomeCounts,
     benchValue: benchValue,
     parseTestSelection: parseTestSelection,
     testVisible: testVisible,
@@ -1913,12 +1926,23 @@
         button.className = "run-row";
         button.setAttribute("data-run-index", String(row.index));
         button.setAttribute("data-run-id", row.id || "");
+        button.setAttribute("data-run-label", row.text);
         button.textContent = row.text;
+        var passed = document.createElement("span");
+        passed.className = "run-passed";
+        passed.textContent = " " + row.passed;
+        button.appendChild(passed);
+        if (row.other > 0) {
+          var other = document.createElement("span");
+          other.className = "run-other";
+          other.textContent = " " + row.other;
+          button.appendChild(other);
+        }
         if (runRowSelected(row.index, chosen)) button.className = "run-row is-selected";
         button.addEventListener("click", function () {
           var index = this.getAttribute("data-run-index");
           if (input) input.value = index;
-          paintRunTrigger(this.textContent, index);
+          paintRunTrigger(this.getAttribute("data-run-label"), index);
           markSelectedRun();
           closeRunPopup();
           fillTypes();

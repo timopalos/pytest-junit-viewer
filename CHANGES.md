@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.47
+
+The runs popup shows each run's passed and non-passed test counts.
+
+- After the bench name, the passed test count is green. A passed count of 0 still shows.
+- When failed + errors + skipped is greater than 0, that sum follows in red. A zero non-passed count is omitted.
+- A click on the counts still selects the run. The star, the bold selected row, the day dividers, and the bench suffix stay.
+
+### Regression
+
+- The popup row used to show only the time, name, and bench. The outcome counts were visible only after the run was opened.
+
+### Verification
+
+- `python -m pytest`: 39 passed. In the browser with the sample evidence, `2026-01-12 bench` showed green 1 and red 2. `2026-01-11 bench` showed only green 2. A click on the green count selected that run.
+
 ## 0.2.46
 
 Starred runs and the custom histogram selection survive a reload.

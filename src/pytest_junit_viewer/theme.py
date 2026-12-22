@@ -232,6 +232,8 @@ button:focus, select:focus, input:focus, .button:focus {
   margin: 0;
 }
 .run-row.is-selected { border-color: var(--measured); font-weight: 700; }
+.run-passed { color: var(--passed); }
+.run-other { color: var(--failed); }
 .run-star {
   flex: 0 0 auto;
   min-width: 41.19px;
