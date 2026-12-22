@@ -3465,6 +3465,7 @@
         pending -= 1;
         if (pending === 0) {
           loadModel(buildModel(payload), folderLabel);
+          state.folderLookupRetried = false;
           locateEvidencePath(folderLabel, jobs);
         }
       });
@@ -3507,6 +3508,7 @@
       });
     }
     state.folderLookup = "pending";
+    if (!state.folderLookupRetried) state.folderLookupRetried = false;
     data.folderPath = "";
     var xhr = new XMLHttpRequest();
     xhr.open("POST", "http://127.0.0.1:8766/locate-folder");
@@ -3539,7 +3541,13 @@
       } catch (err) {
         payload = null;
       }
-      finishLookup(xhr.status === 200 && payload && payload.path ? payload.path : "");
+      var path = xhr.status === 200 && payload && payload.path ? payload.path : "";
+      if (!path && !state.folderLookupRetried) {
+        state.folderLookupRetried = true;
+        setTimeout(function () { locateEvidencePath(folderLabel, jobs); }, 400);
+        return;
+      }
+      finishLookup(path);
     };
     xhr.onerror = function () {
       finishLookup("");

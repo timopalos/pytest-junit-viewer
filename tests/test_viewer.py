@@ -1752,3 +1752,85 @@ process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "hist
     if operation in {"svgChart", "histogram", "overlayHistogram"}:
         return completed.stdout
     return json.loads(completed.stdout)
+
+
+def _write_recent_shortcut(link: Path, target: Path) -> None:
+    """Write a small Windows shortcut whose local path is target."""
+    target_bytes = str(target).encode("ascii") + b"\x00"
+    header = bytearray(0x4C)
+    header[0:4] = (0x4C).to_bytes(4, "little")
+    header[4:20] = bytes.fromhex("0114020000000000c000000000000046")
+    header[0x14:0x18] = (0x2).to_bytes(4, "little")
+    suffix = b"\x00"
+    volume = bytearray(0x11)
+    volume[0:4] = (0x11).to_bytes(4, "little")
+    volume[4:8] = (3).to_bytes(4, "little")
+    path_offset = 0x1C + len(volume)
+    suffix_offset = path_offset + len(target_bytes)
+    info_size = suffix_offset + len(suffix)
+    info = bytearray()
+    info += info_size.to_bytes(4, "little")
+    info += (0x1C).to_bytes(4, "little")
+    info += (0x1).to_bytes(4, "little")
+    info += (0x1C).to_bytes(4, "little")
+    info += path_offset.to_bytes(4, "little")
+    info += (0).to_bytes(4, "little")
+    info += suffix_offset.to_bytes(4, "little")
+    info += volume
+    info += target_bytes
+    info += suffix
+    link.write_bytes(bytes(header) + bytes(info))
+
+
+def test_locate_captures_the_uploaded_evidence_path_from_a_recent_shortcut(tmp_path: Path, monkeypatch):
+    from pytest_junit_viewer import helper
+
+    evidence = tmp_path / "bench" / "evidence"
+    run = evidence / "chat.da54.fullcoldstart-20261218T132231-329d7b"
+    run.mkdir(parents=True)
+    report = run / "results.xml"
+    report.write_text("<testsuite name='run'></testsuite>", encoding="utf-8")
+    files = [{"path": "evidence/" + run.name + "/results.xml", "size": report.stat().st_size}]
+
+    recent = tmp_path / "Recent"
+    recent.mkdir()
+    _write_recent_shortcut(recent / "results.xml.lnk", report)
+
+    fake_home = tmp_path / "home"
+    recent_dir = fake_home / "AppData" / "Roaming" / "Microsoft" / "Windows" / "Recent"
+    recent_dir.mkdir(parents=True)
+    _write_recent_shortcut(recent_dir / "results.xml.lnk", report)
+    monkeypatch.setattr(helper.sys, "platform", "win32")
+    monkeypatch.setattr(helper.Path, "home", classmethod(lambda cls: fake_home))
+    monkeypatch.setattr(helper, "_browser_last_directories", lambda: [])
+    monkeypatch.setattr(helper, "_likely_parents", lambda: [])
+    found = helper.locate_evidence_folder("evidence", files)
+    assert found == evidence.resolve()
+    html = render_page()
+    assert 'id="run-evidence-path"' in html
+    assert "paintEvidencePath" in html
+
+
+def test_locate_does_not_pick_a_lookalike_evidence_folder(tmp_path: Path, monkeypatch):
+    from pytest_junit_viewer import helper
+
+    uploaded = tmp_path / "uploaded" / "evidence"
+    other = tmp_path / "other" / "evidence"
+    run_name = "chat.da54.fullcoldstart-20261218T132231-329d7b"
+    for root in (uploaded, other):
+        run = root / run_name
+        run.mkdir(parents=True)
+        (run / "results.xml").write_text("<testsuite name='run'></testsuite>", encoding="utf-8")
+    report = uploaded / run_name / "results.xml"
+    files = [{"path": "evidence/" + run_name + "/results.xml", "size": report.stat().st_size}]
+
+    fake_home = tmp_path / "home"
+    recent_dir = fake_home / "AppData" / "Roaming" / "Microsoft" / "Windows" / "Recent"
+    recent_dir.mkdir(parents=True)
+    _write_recent_shortcut(recent_dir / "results.xml.lnk", report)
+    monkeypatch.setattr(helper.sys, "platform", "win32")
+    monkeypatch.setattr(helper.Path, "home", classmethod(lambda cls: fake_home))
+    monkeypatch.setattr(helper, "_browser_last_directories", lambda: [])
+    monkeypatch.setattr(helper, "_likely_parents", lambda: [tmp_path / "other", tmp_path / "uploaded"])
+    found = helper.locate_evidence_folder("evidence", files)
+    assert found == uploaded.resolve()

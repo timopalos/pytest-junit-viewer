@@ -1,5 +1,23 @@
 # Changes
 
+## 0.2.62
+
+The runs popup shows the full path of the uploaded evidence folder.
+
+- The browser picker does not expose that path. `file.path` is empty, `input.value` is `C:\fakepath\...`, and `webkitRelativePath` starts with the folder name only. The page stored the folder label `evidence`, and locate often returned no path, so the popup said the path was not known yet.
+- After the yellow picker loads the folder, the helper reads recent Windows shortcuts directly, without PowerShell, and matches the uploaded report files. The popup then shows the full evidence folder path, not the folder name alone.
+- If more than one folder matches and the recent shortcut does not identify the upload, the path stays unknown rather than showing a different folder.
+- The yellow Choose evidence folder button still opens the browser picker directly. The folder icon still opens the original run subfolder.
+
+### Regression
+
+- 0.2.61 added a path line, but the upload never recorded the original folder path. The picker hid it, and locate could miss the folder, so the popup did not show the uploaded path.
+
+### Verification
+
+- `python -m pytest`: 50 passed.
+- Upload recorded `file.path` as empty, `webkitRelativePath` as `evidence/chat.da54.fullcoldstart-20261218T132231-329d7b/results.xml`, and the folder label as `evidence`. After loading `/home/ubuntu/upload-evidence/evidence`, the runs popup showed that full path. A deep folder outside the helper search still left the path unknown on this Linux machine, where Windows Recent shortcuts are not present. The yellow button still opened the browser picker. Windows Edge was not checked on this machine.
+
 ## 0.2.61
 
 The runs popup shows the evidence folder path, and a folder icon click shows a result.

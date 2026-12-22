@@ -78,9 +78,9 @@ def locate_evidence_folder(
 ) -> Path | None:
     """Find the picked evidence folder from its name and report file sizes.
 
-    Checks the last browser folder and a shallow set of likely parents.
-    It does not walk home or every drive, and it does not wait on Windows
-    search or recent-shortcut lookups.
+    Checks the last browser folder, recent shortcut targets, and a shallow
+    set of likely parents. It does not walk home or every drive, and it
+    does not start PowerShell to read those shortcuts.
     """
     if not isinstance(name, str) or not name.strip() or "/" in name or "\\" in name:
         return None
@@ -88,10 +88,29 @@ def locate_evidence_folder(
     if not wanted:
         return None
     folder_name = name.strip()
-    for candidate in _candidate_folders(folder_name, roots):
-        matched = _matching_folder(candidate, folder_name, wanted)
-        if matched is not None:
-            return matched
+    if roots is not None:
+        return _unique_match(folder_name, wanted, _candidate_folders(folder_name, roots))
+    preferred = _browser_last_directories() + _recent_candidates()
+    found = _unique_match(folder_name, wanted, preferred)
+    if found is not None:
+        return found
+    return _unique_match(folder_name, wanted, _candidate_folders(folder_name, _likely_parents()))
+
+
+def _unique_match(name: str, wanted: list[tuple[str, int | None]], candidates: list[Path]) -> Path | None:
+    matches: list[Path] = []
+    seen: set[str] = set()
+    for candidate in candidates:
+        matched = _matching_folder(candidate, name, wanted)
+        if matched is None:
+            continue
+        key = str(matched)
+        if key in seen:
+            continue
+        seen.add(key)
+        matches.append(matched)
+    if len(matches) == 1:
+        return matches[0]
     return None
 
 
@@ -121,11 +140,8 @@ def _relative_reports(name: str, files: list[dict[str, object]]) -> list[tuple[s
     return wanted
 
 
-def _candidate_folders(name: str, roots: list[Path] | None) -> list[Path]:
+def _candidate_folders(name: str, roots: list[Path]) -> list[Path]:
     candidates: list[Path] = []
-    if roots is None:
-        candidates.extend(_browser_last_directories())
-        roots = _likely_parents()
     for root in roots:
         base = Path(root)
         candidates.append(base)
@@ -174,6 +190,72 @@ def _browser_last_directories() -> list[Path]:
             if directory is not None:
                 found.append(directory)
     return found
+
+
+def _recent_candidates() -> list[Path]:
+    """Return folders named by recent Windows shortcuts, without PowerShell."""
+    if sys.platform != "win32":
+        return []
+    recent = Path.home() / "AppData" / "Roaming" / "Microsoft" / "Windows" / "Recent"
+    if not recent.is_dir():
+        return []
+    try:
+        links = sorted(recent.glob("*.lnk"), key=lambda item: item.stat().st_mtime, reverse=True)
+    except OSError:
+        return []
+    found: list[Path] = []
+    for link in links[:60]:
+        target = _shortcut_target(link)
+        if target is None:
+            continue
+        path = target if target.is_dir() else target.parent
+        for _ in range(6):
+            found.append(path)
+            if path.parent == path:
+                break
+            path = path.parent
+    return found
+
+
+def _shortcut_target(link: Path) -> Path | None:
+    """Read the local target path from a .lnk file."""
+    try:
+        data = link.read_bytes()
+    except OSError:
+        return None
+    if len(data) < 0x4C or data[0:4] != b"\x4c\x00\x00\x00":
+        return None
+    flags = int.from_bytes(data[0x14:0x18], "little")
+    offset = 0x4C
+    if flags & 0x01:
+        if offset + 2 > len(data):
+            return None
+        offset += 2 + int.from_bytes(data[offset:offset + 2], "little")
+    if not flags & 0x02 or offset + 0x1C > len(data):
+        return None
+    info = data[offset:]
+    header_size = int.from_bytes(info[4:8], "little")
+    info_flags = int.from_bytes(info[8:12], "little")
+    if not info_flags & 0x01:
+        return None
+    path_offset = int.from_bytes(info[16:20], "little")
+    raw = b""
+    if header_size >= 0x24 and len(info) >= 0x20:
+        unicode_offset = int.from_bytes(info[28:32], "little")
+        if unicode_offset:
+            raw = info[unicode_offset:]
+            end = 0
+            while end + 1 < len(raw) and raw[end:end + 2] != b"\x00\x00":
+                end += 2
+            text = raw[:end].decode("utf-16-le", "replace").strip()
+            return Path(text) if text else None
+    raw = info[path_offset:]
+    encoded = raw.split(b"\x00", 1)[0]
+    try:
+        text = encoded.decode("mbcs" if sys.platform == "win32" else "utf-8", "replace").strip()
+    except LookupError:
+        text = encoded.decode("utf-8", "replace").strip()
+    return Path(text) if text else None
 
 
 def _preference_directory(prefs: Path) -> Path | None:
