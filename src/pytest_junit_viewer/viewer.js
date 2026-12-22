@@ -412,20 +412,60 @@
     return rows;
   }
 
-  function summaryOf(tests, duration) {
-    var passed = 0, failed = 0, errors = 0, skipped = 0;
-    for (var i = 0; i < tests.length; i++) {
-      if (tests[i].status === "passed") passed += 1;
-      else if (tests[i].status === "failed") failed += 1;
-      else if (tests[i].status === "error") errors += 1;
-      else if (tests[i].status === "skipped") skipped += 1;
+  function iterationValue(test) {
+    var properties = (test && test.properties) || [];
+    for (var i = 0; i < properties.length; i++) {
+      if (wildcardMatch(properties[i].name || "", "*iteration")) return String(properties[i].value);
     }
+    return null;
+  }
+
+  function worseStatus(current, next) {
+    var rank = { passed: 0, skipped: 1, error: 2, failed: 3 };
+    if (!current) return next;
+    return (rank[next] || 0) > (rank[current] || 0) ? next : current;
+  }
+
+  function iterationCounts(tests) {
+    var groups = {};
+    var order = [];
+    var singles = [];
+    var list = tests || [];
+    for (var i = 0; i < list.length; i++) {
+      var test = list[i] || {};
+      var key = iterationValue(test);
+      if (key === null) {
+        singles.push(test.status || "passed");
+        continue;
+      }
+      if (!groups[key]) {
+        groups[key] = test.status || "passed";
+        order.push(key);
+      } else {
+        groups[key] = worseStatus(groups[key], test.status || "passed");
+      }
+    }
+    var counts = { passed: 0, failed: 0, error: 0, skipped: 0, all: 0 };
+    function add(status) {
+      counts.all += 1;
+      if (status === "failed") counts.failed += 1;
+      else if (status === "error") counts.error += 1;
+      else if (status === "skipped") counts.skipped += 1;
+      else counts.passed += 1;
+    }
+    for (var g = 0; g < order.length; g++) add(groups[order[g]]);
+    for (var s = 0; s < singles.length; s++) add(singles[s]);
+    return counts;
+  }
+
+  function summaryOf(tests, duration) {
+    var counts = iterationCounts(tests);
     return {
-      passed: passed,
-      failed: failed,
-      errors: errors,
-      skipped: skipped,
-      total: tests.length,
+      passed: counts.passed,
+      failed: counts.failed,
+      errors: counts.error,
+      skipped: counts.skipped,
+      total: counts.all,
       duration: formatDuration(duration),
       duration_seconds: duration
     };
@@ -1308,15 +1348,14 @@
   }
 
   function statusFilterCounts(tests, selectionText, queryText) {
-    var counts = { all: 0, passed: 0, failed: 0, error: 0, skipped: 0 };
+    var visible = [];
     var list = tests || [];
     for (var i = 0; i < list.length; i++) {
       var test = list[i] || {};
       if (!testVisible(test.name, test.status, "all", selectionText, test.properties, queryText)) continue;
-      counts.all += 1;
-      if (counts[test.status] !== undefined) counts[test.status] += 1;
+      visible.push(test);
     }
-    return counts;
+    return iterationCounts(visible);
   }
 
   function isNumericText(value) {

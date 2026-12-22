@@ -1853,3 +1853,71 @@ def test_run_tool_rebuilds_junit_xml_and_path_line_is_gone():
     assert "window.open" in html
     assert 'label[for="folder"]' in html
     assert "chooseEvidenceFolder" not in html
+
+
+def test_iteration_property_counts_distinct_iterations():
+    shared = """<?xml version="1.0" encoding="utf-8"?>
+<testsuite name="pytest" tests="8" timestamp="2026-01-12T08:00:00" hostname="bench">
+  <testcase classname="bench" name="test_pass_a" time="0.01">
+    <properties><property name="loop_iteration" value="1"/></properties>
+  </testcase>
+  <testcase classname="bench" name="test_pass_b" time="0.01">
+    <properties><property name="loop_iteration" value="1"/></properties>
+  </testcase>
+  <testcase classname="bench" name="test_fail_a" time="0.01">
+    <properties><property name="iteration" value="2"/></properties>
+  </testcase>
+  <testcase classname="bench" name="test_fail_b" time="0.01">
+    <properties><property name="iteration" value="2"/></properties>
+    <failure message="no">failed</failure>
+  </testcase>
+  <testcase classname="bench" name="test_error_a" time="0.01">
+    <properties><property name="iteration" value="3"/></properties>
+    <error message="boom">error</error>
+  </testcase>
+  <testcase classname="bench" name="test_error_b" time="0.01">
+    <properties><property name="iteration" value="3"/></properties>
+  </testcase>
+  <testcase classname="bench" name="test_skip_a" time="0.01">
+    <properties><property name="iteration" value="4"/></properties>
+    <skipped message="later"/>
+  </testcase>
+  <testcase classname="bench" name="test_plain" time="0.01"/>
+</testsuite>
+"""
+    plain = """<?xml version="1.0" encoding="utf-8"?>
+<testsuite name="pytest" tests="2" timestamp="2026-01-11T08:00:00" hostname="bench">
+  <testcase classname="bench" name="test_ok" time="0.01"/>
+  <testcase classname="bench" name="test_bad" time="0.01"><failure message="no">failed</failure></testcase>
+</testsuite>
+"""
+    model = _run_page_script(
+        "buildModel",
+        {
+            "files": [
+                {"path": "evidence/shared/junit.xml", "text": shared},
+                {"path": "evidence/plain/junit.xml", "text": plain},
+            ]
+        },
+    )
+    by_label = {run["label"]: run for run in model["runs"]}
+    summary = by_label["shared"]["summary"]
+    assert summary["passed"] == 2
+    assert summary["failed"] == 1
+    assert summary["errors"] == 1
+    assert summary["skipped"] == 1
+    assert summary["total"] == 5
+    assert by_label["plain"]["summary"]["passed"] == 1
+    assert by_label["plain"]["summary"]["failed"] == 1
+    assert by_label["plain"]["summary"]["total"] == 2
+    counts = _run_page_script(
+        "statusFilterCounts",
+        {"tests": by_label["shared"]["tests"], "selection": "", "query": ""},
+    )
+    assert counts == {"all": 5, "passed": 2, "failed": 1, "error": 1, "skipped": 1}
+    groups = _run_page_script("groupRuns", {"runs": model["runs"]})
+    rows = {row["id"]: row for group in groups for row in group["rows"]}
+    assert rows["shared"]["passed"] == 2
+    assert rows["shared"]["other"] == 3
+    assert rows["plain"]["passed"] == 1
+    assert rows["plain"]["other"] == 1

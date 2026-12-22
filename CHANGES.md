@@ -1,5 +1,23 @@
 # Changes
 
+## 0.2.64
+
+Status counts count each iteration once.
+
+- A testcase property whose name ends in `iteration` marks the iteration. Several testcases can share that iteration value.
+- The iteration counts as failed if any of its testcases failed, as an error if any errored and none failed, as skipped if any were skipped and none failed or errored, and as passed only when every testcase in it passed.
+- A testcase with no such property still counts as its own single result.
+- The summary cards, the status button suffix counts, the runs popup counts, and Total all use this iteration count.
+
+### Regression
+
+- Counting each testcase as 1, or adding an iteration value once per testcase, would count one shared iteration more than once.
+
+### Verification
+
+- `python -m pytest`: 52 passed.
+- A sample with `loop_iteration` 1 on two passed tests, `iteration` 2 on one passed test and one failed test, and one test with no iteration property showed Passed 2, Failed 1, Total 3. A run with no iteration property still counted one result per testcase.
+
 ## 0.2.63
 
 The runs popup tool opens the rebuilt JUnit XML for that run.
