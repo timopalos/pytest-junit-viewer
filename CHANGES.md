@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.51
+
+Each runs popup row can open that run's folder.
+
+- A folder icon sits immediately left of the star. A click opens that run's folder and does not select the run, toggle the star, or close the popup.
+- The browser folder picker does not expose an absolute path. Choose evidence folder asks the local helper for the folder, and the helper returns the absolute path with the report files.
+- The helper opens the run folder. On Windows that is File Explorer. The icon is shown only after the helper has returned the absolute path.
+
+### Regression
+
+- The runs popup used to have only the run name and the star, so the run folder had to be found by hand.
+
+### Verification
+
+- `python -m pytest`: 43 passed. The browser folder picker exposed only a relative path. The helper returned `/workspace/samples/evidence`, and the runs popup showed the folder icon left of the star. A click left the popup open, kept the selected run, and left the star unchanged. The helper opened `/workspace/samples/evidence/2026-01-12`. Windows File Explorer itself was not available on this machine.
+
 ## 0.2.50
 
 Each test card can copy a syslog range command.

@@ -591,6 +591,30 @@ def test_syslog_command_uses_card_times_and_orders_the_range():
     assert html.index("head.appendChild(copy);") < html.index("head.appendChild(toggle);")
 
 
+def test_helper_returns_the_evidence_path_and_opens_only_a_run_folder(tmp_path: Path):
+    from pytest_junit_viewer.helper import evidence_payload, open_run_folder
+
+    payload = evidence_payload(EVIDENCE)
+    assert payload["path"] == str(EVIDENCE.resolve())
+    assert payload["label"] == "evidence"
+    assert any(item["path"].endswith("junit.xml") for item in payload["files"])
+    opened = []
+    target = open_run_folder(EVIDENCE, "2026-01-12", opener=opened.append)
+    assert target == (EVIDENCE / "2026-01-12").resolve()
+    assert opened == [target]
+    try:
+        open_run_folder(EVIDENCE, "../outside", opener=opened.append)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("escaped run folder was opened")
+    html = render_page()
+    assert "run-folder" in html
+    assert "openRunFolder" in html
+    assert "http://127.0.0.1:8766/choose-folder" in html
+    assert "http://127.0.0.1:8766/open-folder" in html
+
+
 def test_failed_error_and_skipped_cards_jump_to_the_matching_filter():
     assert _run_page_script("summaryCardFilter", {"label": "Failed"}) == "failed"
     assert _run_page_script("summaryCardFilter", {"label": "Errors"}) == "error"

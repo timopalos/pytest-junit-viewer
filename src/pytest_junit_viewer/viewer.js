@@ -2063,6 +2063,18 @@
           toggleFavourite(this.getAttribute("data-run-id"));
         });
         line.appendChild(button);
+        if (data.folderPath) {
+          var folder = document.createElement("button");
+          folder.type = "button";
+          folder.className = "run-folder";
+          folder.setAttribute("data-run-id", row.id || "");
+          setToolIcon(folder, "Open run folder", TOOL_ICONS.folder);
+          folder.addEventListener("click", function (event) {
+            event.stopPropagation();
+            openRunFolder(this.getAttribute("data-run-id"));
+          });
+          line.appendChild(folder);
+        }
         line.appendChild(star);
         list.appendChild(line);
       }
@@ -3310,9 +3322,17 @@
 
   function showError(message) { byId("error").textContent = message || ""; }
 
-  function loadModel(model, folderLabel) {
+  function loadChosenFolder(payload) {
+    loadModel(buildModel(payload.files || []), payload.label || "Evidence folder", payload.path || "");
+    var folderButton = document.querySelector('label[for="folder"]');
+    if (folderButton) folderButton.classList.remove("needs-folder");
+  }
+  root.JUnitViewer.loadChosenFolder = loadChosenFolder;
+
+  function loadModel(model, folderLabel, folderPath) {
     data = model;
     data.folderLabel = folderLabel;
+    data.folderPath = folderPath || "";
     showError("");
     var folderButton = document.querySelector('label[for="folder"]');
     if (folderButton) folderButton.classList.remove("needs-folder");
@@ -3371,6 +3391,45 @@
     render();
   });
   on(byId("type"), "change", render);
+  var FOLDER_URL = "http://127.0.0.1:8766/choose-folder";
+  var OPEN_URL = "http://127.0.0.1:8766/open-folder";
+
+  function chooseEvidenceFolder() {
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", FOLDER_URL);
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.onload = function () {
+      if (xhr.status !== 200) {
+        showError("The evidence folder path could not be read.");
+        return;
+      }
+      var payload = JSON.parse(xhr.responseText);
+      if (payload.cancelled) return;
+      if (!payload.files || !payload.files.length) {
+        showError("That folder has no junit.xml, pytest.xml, or results.xml files inside run subfolders.");
+        return;
+      }
+      loadChosenFolder(payload);
+    };
+    xhr.onerror = function () {
+      var input = byId("folder");
+      if (input) input.click();
+    };
+    xhr.send("{}");
+  }
+
+  function openRunFolder(runId) {
+    if (!data.folderPath || !runId) return;
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", OPEN_URL);
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.send(JSON.stringify({ run: runId }));
+  }
+
+  on(document.querySelector('label[for="folder"]'), "click", function (event) {
+    event.preventDefault();
+    chooseEvidenceFolder();
+  });
   on(byId("folder"), "change", function () {
     var input = byId("folder");
     var files = input.files;

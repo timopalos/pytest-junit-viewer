@@ -2,18 +2,23 @@
 
 The HTML page loads the evidence folder itself. This helper stores
 whether each property is shown or hidden, which runs are favourites,
-and which properties are on the custom histogram.
+and which properties are on the custom histogram. It can also choose
+an evidence folder and open one run folder in the file manager.
 It binds to 127.0.0.1.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
 from pytest_junit_viewer.build_info import installed_build
+from pytest_junit_viewer.discover import JUNIT_FILENAMES
 from pytest_junit_viewer.view_store import load_view, save_view, view_path
 
 HELPER_HOST = "127.0.0.1"
@@ -33,6 +38,93 @@ def _accepts(url: str) -> bool:
             return response.status == 200
     except (OSError, ValueError):
         return False
+
+
+def evidence_payload(root: Path) -> dict[str, object]:
+    """Return the absolute evidence path and the report files inside it."""
+    folder = Path(root).resolve()
+    if not folder.is_dir():
+        raise NotADirectoryError(str(folder))
+    files: list[dict[str, str]] = []
+    for child in sorted(folder.iterdir(), key=lambda item: item.name.lower()):
+        if not child.is_dir() or child.name.startswith("."):
+            continue
+        for dirpath, dirnames, filenames in os.walk(child, followlinks=False):
+            dirnames[:] = sorted(name for name in dirnames if not name.startswith("."))
+            for filename in sorted(filenames):
+                if filename.lower() not in JUNIT_FILENAMES:
+                    continue
+                full = Path(dirpath) / filename
+                if full.is_symlink():
+                    continue
+                relative = full.resolve().relative_to(folder).as_posix()
+                files.append({"path": relative, "text": full.read_text(encoding="utf-8")})
+    return {"path": str(folder), "label": folder.name, "files": files}
+
+
+def run_folder(root: Path, run_id: str) -> Path:
+    """Resolve one run folder inside the chosen evidence folder."""
+    if not isinstance(run_id, str) or not run_id.strip():
+        raise ValueError("Run id is missing")
+    if "/" in run_id or "\\" in run_id or run_id in {".", ".."}:
+        raise ValueError("Run id is not a folder name")
+    folder = Path(root).resolve()
+    target = (folder / run_id).resolve()
+    try:
+        target.relative_to(folder)
+    except ValueError as exc:
+        raise ValueError("Run folder is outside the evidence folder") from exc
+    if not target.is_dir():
+        raise FileNotFoundError(str(target))
+    return target
+
+
+def open_run_folder(root: Path, run_id: str, opener=None) -> Path:
+    target = run_folder(root, run_id)
+    launch = open_in_file_manager if opener is None else opener
+    launch(target)
+    return target
+
+
+def open_in_file_manager(path: Path) -> None:
+    """Open a folder in Windows File Explorer, or the desktop file manager."""
+    if sys.platform == "win32":
+        os.startfile(str(path))  # type: ignore[attr-defined]
+        return
+    subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def pick_evidence_folder() -> Path | None:
+    """Ask the desktop for an evidence folder and return its absolute path."""
+    if sys.platform == "win32":
+        command = [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            (
+                "Add-Type -AssemblyName System.Windows.Forms; "
+                "$dialog = New-Object System.Windows.Forms.FolderBrowserDialog; "
+                "$dialog.Description = 'Choose evidence folder'; "
+                "if ($dialog.ShowDialog() -eq 'OK') { $dialog.SelectedPath }"
+            ),
+        ]
+        completed = subprocess.run(command, capture_output=True, text=True, check=False)
+        chosen = (completed.stdout or "").strip()
+        return Path(chosen) if chosen else None
+    for command in (
+        ["zenity", "--file-selection", "--directory", "--title=Choose evidence folder"],
+        ["kdialog", "--getexistingdirectory", str(Path.home())],
+    ):
+        try:
+            completed = subprocess.run(command, capture_output=True, text=True, check=False)
+        except OSError:
+            continue
+        chosen = (completed.stdout or "").strip()
+        if completed.returncode == 0 and chosen:
+            return Path(chosen)
+        if completed.returncode != 0:
+            return None
+    raise RuntimeError("No folder dialog is available")
 
 
 def ensure_view_writer(
@@ -84,6 +176,7 @@ def start_helper(
     if host not in {"127.0.0.1", "localhost", "::1"}:
         raise ValueError("The view helper only binds to loopback.")
     target = view_path() if path is None else Path(path)
+    chosen = {"root": None}
 
     class Handler(BaseHTTPRequestHandler):
         def do_OPTIONS(self) -> None:
@@ -102,7 +195,43 @@ def start_helper(
             self._send(200, body, "application/json; charset=utf-8")
 
         def do_POST(self) -> None:
-            if urlparse(self.path).path != "/view":
+            route = urlparse(self.path).path
+            if route == "/choose-folder":
+                try:
+                    payload = self._json()
+                except ValueError as exc:
+                    self._send(400, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+                    return
+                try:
+                    root = Path(payload["path"]) if payload.get("path") else pick_evidence_folder()
+                    if root is None:
+                        self._send(200, json.dumps({"cancelled": True}).encode("utf-8"), "application/json; charset=utf-8")
+                        return
+                    body = evidence_payload(root)
+                except (OSError, RuntimeError, ValueError) as exc:
+                    self._send(400, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+                    return
+                chosen["root"] = Path(str(body["path"]))
+                self._send(200, json.dumps(body).encode("utf-8"), "application/json; charset=utf-8")
+                return
+            if route == "/open-folder":
+                try:
+                    payload = self._json()
+                except ValueError as exc:
+                    self._send(400, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+                    return
+                root = chosen["root"]
+                if root is None:
+                    self._send(409, b"Choose the evidence folder first", "text/plain; charset=utf-8")
+                    return
+                try:
+                    opened = open_run_folder(root, str(payload.get("run") or ""))
+                except (OSError, ValueError) as exc:
+                    self._send(400, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+                    return
+                self._send(200, json.dumps({"path": str(opened)}).encode("utf-8"), "application/json; charset=utf-8")
+                return
+            if route != "/view":
                 self._send(404, b"not found", "text/plain; charset=utf-8")
                 return
             try:
