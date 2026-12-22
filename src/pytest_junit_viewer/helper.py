@@ -1,7 +1,8 @@
 """Loopback helper that reads and writes the view settings file.
 
 The HTML page loads the evidence folder itself. This helper stores
-whether each property is shown or hidden, and which runs are favourites.
+whether each property is shown or hidden, which runs are favourites,
+and which properties are on the custom histogram.
 It binds to 127.0.0.1.
 """
 

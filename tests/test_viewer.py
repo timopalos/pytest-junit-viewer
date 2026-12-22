@@ -310,7 +310,11 @@ def test_opening_the_page_starts_the_writer_and_saves_the_view(tmp_path: Path):
         )
         with urlopen(request) as response:
             saved = json.load(response)
-        assert saved == {"properties": {"requirement": "hidden", "component": "shown"}, "favourites": []}
+        assert saved == {
+            "properties": {"requirement": "hidden", "component": "shown"},
+            "favourites": [],
+            "histogramProperties": [],
+        }
         text = view_file.read_text(encoding="utf-8")
         assert "REQ-15" not in text
         assert "hidden" in text
@@ -656,7 +660,7 @@ def test_dynamic_histogram_shares_shown_properties_on_one_axis():
     assert 'id="dynamic-popup"' in html
     assert 'id="dynamic-close"' in html
     assert 'bindHistogramCard(block, block.querySelector(".chart"), scope + ":dynamic")' in html
-    add_handler = html.split("state.dynamicProperties.push(this.textContent);", 1)[1][:80]
+    add_handler = html.split("state.dynamicProperties.push(this.textContent);", 1)[1][:160]
     assert "closeDynamicPopup()" not in add_handler
     assert "render();" in add_handler
     assert "openDynamicPopup();" in add_handler
@@ -1165,12 +1169,20 @@ def test_view_file_stores_shown_or_hidden_not_property_values(tmp_path: Path):
         },
         target,
     )
-    assert saved == {"properties": {"requirement": "hidden", "component": "shown"}, "favourites": []}
+    assert saved == {
+        "properties": {"requirement": "hidden", "component": "shown"},
+        "favourites": [],
+        "histogramProperties": [],
+    }
     text = target.read_text(encoding="utf-8")
     assert "REQ-15" not in text
     assert "maybe" not in text
     assert load_view(target) == saved
-    assert load_view(tmp_path / "missing.json") == {"properties": {}, "favourites": []}
+    assert load_view(tmp_path / "missing.json") == {
+        "properties": {},
+        "favourites": [],
+        "histogramProperties": [],
+    }
 
     httpd = start_helper("127.0.0.1", 0, target)
     thread = Thread(target=httpd.serve_forever, daemon=True)
@@ -1217,7 +1229,11 @@ def test_classname_list_follows_the_selected_run():
         "normalizeView",
         {"view": {"properties": {"requirement": "hidden", "measured": "shown"}, "values": {"requirement": "3.48"}}},
     )
-    assert cleaned == {"properties": {"requirement": "hidden", "measured": "shown"}, "favourites": []}
+    assert cleaned == {
+        "properties": {"requirement": "hidden", "measured": "shown"},
+        "favourites": [],
+        "histogramProperties": [],
+    }
 
 
 def test_favourite_stars_merge_into_the_saved_view(tmp_path: Path):
@@ -1254,7 +1270,55 @@ def test_favourite_stars_merge_into_the_saved_view(tmp_path: Path):
             }
         },
     )
-    assert cleaned == {"properties": {"requirement": "shown"}, "favourites": ["plain-folder"]}
+    assert cleaned == {
+        "properties": {"requirement": "shown"},
+        "favourites": ["plain-folder"],
+        "histogramProperties": [],
+    }
+
+
+def test_custom_histogram_properties_merge_into_the_saved_view(tmp_path: Path):
+    from pytest_junit_viewer.view_store import load_view, save_view
+
+    target = tmp_path / "view.json"
+    save_view(
+        {
+            "properties": {"measured": "shown", "target": "shown"},
+            "favourites": ["2026-01-12"],
+        },
+        target,
+    )
+    saved = save_view({"histogramProperties": ["measured", "target"]}, target)
+    assert saved["properties"]["measured"] == "shown"
+    assert saved["properties"]["target"] == "shown"
+    assert saved["favourites"] == ["2026-01-12"]
+    assert saved["histogramProperties"] == ["measured", "target"]
+    kept = save_view({"properties": {"min": "hidden"}}, target)
+    assert kept["histogramProperties"] == ["measured", "target"]
+    assert kept["favourites"] == ["2026-01-12"]
+    assert kept["properties"]["measured"] == "shown"
+    removed = save_view({"histogramProperties": ["target"]}, target)
+    assert removed["histogramProperties"] == ["target"]
+    assert removed["favourites"] == ["2026-01-12"]
+    assert removed["properties"]["min"] == "hidden"
+    cleared = save_view({"histogramProperties": []}, target)
+    assert cleared["histogramProperties"] == []
+    assert cleared["properties"]["target"] == "shown"
+    assert load_view(target) == cleared
+    cleaned = _run_page_script(
+        "normalizeView",
+        {
+            "view": {
+                "properties": {"measured": "shown"},
+                "favourites": ["2026-01-12"],
+                "histogramProperties": ["measured", "", "measured", 3, "target"],
+            }
+        },
+    )
+    assert cleaned["histogramProperties"] == ["measured", "target"]
+    html = render_page()
+    assert "view.histogramProperties" in html
+    assert "state.dynamicProperties = view.histogramProperties" in html
     groups = _run_page_script(
         "groupRuns",
         {"runs": [{"label": "plain-folder", "timestamp": ""}]},

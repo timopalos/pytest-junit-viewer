@@ -1,9 +1,9 @@
 """View settings that survive a reinstall of this package.
 
 The file stores, for each property name, whether the page shows or hides it,
-and the run ids marked as favourites. It does not store property values. It
-lives under the user profile, not in the package directory and not in browser
-storage.
+the run ids marked as favourites, and the properties on the custom histogram.
+It does not store property values. It lives under the user profile, not in
+the package directory and not in browser storage.
 
 Windows: ``%USERPROFILE%\\.pytest-junit-viewer\\view.json``
 Other systems use the same path under the home directory.
@@ -25,27 +25,27 @@ def view_path(home: Path | None = None) -> Path:
 
 
 def empty_view() -> dict[str, object]:
-    return {"properties": {}, "favourites": []}
+    return {"properties": {}, "favourites": [], "histogramProperties": []}
 
 
-def normalize_favourites(payload: object) -> list[str]:
-    """Keep unique run ids. Drop blanks and non-strings."""
+def normalize_names(payload: object) -> list[str]:
+    """Keep unique names. Drop blanks and non-strings."""
     source = payload if isinstance(payload, list) else []
-    favourites: list[str] = []
+    names: list[str] = []
     seen: set[str] = set()
     for item in source:
         if not isinstance(item, str):
             continue
-        run_id = item.strip()
-        if not run_id or run_id in seen:
+        name = item.strip()
+        if not name or name in seen:
             continue
-        seen.add(run_id)
-        favourites.append(run_id)
-    return favourites
+        seen.add(name)
+        names.append(name)
+    return names
 
 
 def normalize_view(payload: object) -> dict[str, object]:
-    """Keep shown/hidden flags and favourite run ids. Drop property values."""
+    """Keep shown/hidden flags, favourite run ids, and custom histogram properties."""
     properties: dict[str, str] = {}
     source = payload.get("properties") if isinstance(payload, dict) else None
     if not isinstance(source, dict):
@@ -55,8 +55,9 @@ def normalize_view(payload: object) -> dict[str, object]:
             continue
         if visibility in VISIBILITY:
             properties[name] = visibility
-    favourites = normalize_favourites(payload.get("favourites") if isinstance(payload, dict) else None)
-    return {"properties": properties, "favourites": favourites}
+    favourites = normalize_names(payload.get("favourites") if isinstance(payload, dict) else None)
+    histogram = normalize_names(payload.get("histogramProperties") if isinstance(payload, dict) else None)
+    return {"properties": properties, "favourites": favourites, "histogramProperties": histogram}
 
 
 def load_view(path: Path | None = None) -> dict[str, object]:
@@ -71,11 +72,13 @@ def load_view(path: Path | None = None) -> dict[str, object]:
 
 
 def save_view(payload: object, path: Path | None = None) -> dict[str, object]:
-    """Merge shown/hidden updates and favourite ids into the existing file.
+    """Merge shown/hidden updates, favourite ids, and histogram properties.
 
     Property keys omitted from ``payload`` stay as they were. Favourite ids
-    are replaced only when ``payload`` includes ``favourites``. Install,
-    upgrade, and starting the viewer do not call this.
+    are replaced only when ``payload`` includes ``favourites``. Custom
+    histogram properties are replaced only when ``payload`` includes
+    ``histogramProperties``. Install, upgrade, and starting the viewer do
+    not call this.
     """
     target = view_path() if path is None else Path(path)
     existing = load_view(target)
@@ -85,15 +88,21 @@ def save_view(payload: object, path: Path | None = None) -> dict[str, object]:
     favourites = list(existing["favourites"])
     if isinstance(payload, dict) and "favourites" in payload:
         favourites = list(incoming["favourites"])
-    return _write_view(target, {"properties": merged, "favourites": favourites})
+    histogram = list(existing["histogramProperties"])
+    if isinstance(payload, dict) and "histogramProperties" in payload:
+        histogram = list(incoming["histogramProperties"])
+    return _write_view(
+        target,
+        {"properties": merged, "favourites": favourites, "histogramProperties": histogram},
+    )
 
 
 def merge_defaults(defaults: dict[str, str], path: Path | None = None) -> dict[str, object]:
     """Add property keys that are not in the file yet.
 
     A saved shown or hidden choice is never replaced by a default. Favourite
-    ids stay as they were. If nothing new is added, the file bytes are left
-    untouched.
+    ids and custom histogram properties stay as they were. If nothing new is
+    added, the file bytes are left untouched.
     """
     target = view_path() if path is None else Path(path)
     existing = load_view(target)
@@ -106,7 +115,11 @@ def merge_defaults(defaults: dict[str, str], path: Path | None = None) -> dict[s
             continue
         merged[name] = visibility
         changed = True
-    kept = {"properties": merged, "favourites": list(existing["favourites"])}
+    kept = {
+        "properties": merged,
+        "favourites": list(existing["favourites"]),
+        "histogramProperties": list(existing["histogramProperties"]),
+    }
     if not changed:
         return kept
     return _write_view(target, kept)
@@ -116,6 +129,7 @@ def _write_view(target: Path, view: dict[str, object]) -> dict[str, object]:
     cleaned = {
         "properties": dict(view.get("properties") or {}),
         "favourites": list(view.get("favourites") or []),
+        "histogramProperties": list(view.get("histogramProperties") or []),
     }
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(cleaned, indent=2) + "\n", encoding="utf-8")

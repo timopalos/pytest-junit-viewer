@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.46
+
+Starred runs and the custom histogram selection survive a reload.
+
+- `view.json` already stored favourite run ids. It now also stores the properties on the custom histogram, shared by Across runs and This run.
+- A page reload and a regenerated HTML page restore both the stars and the custom histogram.
+- Saves merge. Property visibility, favourites, and the histogram selection stay when a save omits them. Removing a star or a histogram property updates the file.
+
+### Regression
+
+- The custom histogram selection lived only in the page, so a reload or a regenerated HTML page cleared it. Starred runs were already saved in 0.2.44.
+
+### Verification
+
+- `python -m pytest`: 39 passed. In the browser with the sample evidence, starring `2026-01-12` and adding `measured` to the custom histogram wrote both into `view.json` and kept `measured` and `target` shown. A reload and a regenerated HTML page restored the star and the custom histogram. Removing the star and the histogram property cleared those lists and left the visibility choices.
+
 ## 0.2.45
 
 The status buttons show how many tests each tab would list.

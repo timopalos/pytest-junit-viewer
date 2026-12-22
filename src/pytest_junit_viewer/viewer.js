@@ -1647,10 +1647,22 @@
     return { text: crop.full, expanded: true };
   }
 
+  function normalizeNames(payload) {
+    var names = [];
+    var seen = {};
+    if (!payload || typeof payload.length !== "number") return names;
+    for (var i = 0; i < payload.length; i++) {
+      if (typeof payload[i] !== "string") continue;
+      var name = payload[i].replace(/^\s+|\s+$/g, "");
+      if (!name || seen[name]) continue;
+      seen[name] = true;
+      names.push(name);
+    }
+    return names;
+  }
+
   function normalizeView(payload) {
     var properties = {};
-    var favourites = [];
-    var seen = {};
     var source = payload && payload.properties;
     if (source && typeof source === "object") {
       for (var key in source) {
@@ -1658,17 +1670,11 @@
         if (source[key] === "shown" || source[key] === "hidden") properties[key] = source[key];
       }
     }
-    var starred = payload && payload.favourites;
-    if (starred && typeof starred.length === "number") {
-      for (var i = 0; i < starred.length; i++) {
-        if (typeof starred[i] !== "string") continue;
-        var runId = starred[i].replace(/^\s+|\s+$/g, "");
-        if (!runId || seen[runId]) continue;
-        seen[runId] = true;
-        favourites.push(runId);
-      }
-    }
-    return { properties: properties, favourites: favourites };
+    return {
+      properties: properties,
+      favourites: normalizeNames(payload && payload.favourites),
+      histogramProperties: normalizeNames(payload && payload.histogramProperties)
+    };
   }
 
   function runIsFavourite(runId) {
@@ -1746,7 +1752,7 @@
 
   var data = { runs: [] };
   var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {} };
-  var view = { properties: {}, favourites: [] };
+  var view = { properties: {}, favourites: [], histogramProperties: [] };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
 
@@ -2051,8 +2057,9 @@
       if (xhr.status === 200) {
         try {
           view = normalizeView(JSON.parse(xhr.responseText));
+          state.dynamicProperties = view.histogramProperties.slice();
         } catch (err) {
-          view = { properties: {}, favourites: [] };
+          view = { properties: {}, favourites: [], histogramProperties: [] };
         }
       }
       done();
@@ -2995,6 +3002,8 @@
       var selected = state.dynamicProperties || [];
       for (var i = 0; i < selected.length; i++) if (selected[i] !== name) next.push(selected[i]);
       state.dynamicProperties = next;
+      view.histogramProperties = next;
+      saveView();
       render();
     });
     return remove;
@@ -3018,6 +3027,8 @@
       button.textContent = choices[i];
       button.addEventListener("click", function () {
         state.dynamicProperties.push(this.textContent);
+        view.histogramProperties = state.dynamicProperties.slice();
+        saveView();
         render();
         openDynamicPopup();
       });
