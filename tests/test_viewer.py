@@ -2077,5 +2077,9 @@ def test_ipmi_sel_histogram_uses_boot_state_step_times():
         {"runs": model["runs"], "kind": "classname", "value": "bench"},
     )
     by_name = {item["name"]: item["values"] for item in series}
-    assert by_name["H1_13.ipmi_sel"] == [22, 3, 1, 2]
+    assert "H1_13.ipmi_sel" not in by_name
+    assert by_name["0x0003"] == [22]
+    assert by_name["0x0004"] == [25]
+    assert by_name["0x0005"] == [26]
+    assert by_name["0x0006"] == [28]
     assert by_name["odf_seconds"] == [12]

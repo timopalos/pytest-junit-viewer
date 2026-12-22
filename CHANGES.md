@@ -1,5 +1,24 @@
 # Changes
 
+## 0.2.69
+
+Each following Boot State has its own ipmi_sel histogram series.
+
+- The first Boot State in the log is the origin. Each later Boot State is the seconds from that origin until it is asserted.
+- Each later Boot State is its own series, named by the hex value, such as `0x0003`.
+- BIST State lines are still ignored. Prefixed names such as `H1_13.ipmi_sel` and `PH1_13.ipmi_sel` still use this handling.
+- Each series keeps its own metrics, collapse, linear/log, and quick query on Across runs and This run.
+- Other properties keep their current histogram behavior.
+
+### Regression
+
+- 0.2.68 put every Boot State gap into one series named by the property, so the steps could not be compared separately.
+
+### Verification
+
+- `python -m pytest`: 57 passed.
+- The sample produced series `0x0003` 22s, `0x0004` 25s, `0x0005` 26s, and `0x0006` 28s. The browser showed those four cards with their own metrics.
+
 ## 0.2.68
 
 The ipmi_sel histogram shows Boot State step times.

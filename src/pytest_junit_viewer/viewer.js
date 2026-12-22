@@ -794,34 +794,40 @@
     return text === "ipmi_sel" || text.slice(-9) === ".ipmi_sel";
   }
 
-  function bootStepSeconds(value) {
+  function bootStateSeries(value) {
     var lines = propertyDisplayText(value).split("\n");
-    var stamps = [];
+    var states = [];
     for (var i = 0; i < lines.length; i++) {
       if (lines[i].indexOf("Boot State") < 0) continue;
-      var match = /(\d{2}):(\d{2}):(\d{2})/.exec(lines[i]);
-      if (!match) continue;
-      stamps.push(Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]));
+      var time = /(\d{2}):(\d{2}):(\d{2})/.exec(lines[i]);
+      var hex = /Boot State\s+(0x[0-9A-Fa-f]+)/.exec(lines[i]);
+      if (!time || !hex) continue;
+      states.push({
+        name: hex[1],
+        stamp: Number(time[1]) * 3600 + Number(time[2]) * 60 + Number(time[3])
+      });
     }
-    var steps = [];
-    for (var s = 1; s < stamps.length; s++) {
-      var delta = stamps[s] - stamps[s - 1];
+    var series = [];
+    if (!states.length) return series;
+    var origin = states[0].stamp;
+    for (var s = 1; s < states.length; s++) {
+      var delta = states[s].stamp - origin;
       if (delta < 0) delta += 86400;
-      steps.push(delta);
+      series.push({ name: states[s].name, seconds: delta });
     }
-    return steps;
+    return series;
   }
 
   function numericSeries(runs, kind, value) {
     var sel = { kind: kind, value: value };
     var series = {};
     var order = [];
-    function add(name, number) {
+    function add(name, number, source) {
       if (!series[name]) {
-        series[name] = [];
+        series[name] = { values: [], source: source || name };
         order.push(name);
       }
-      series[name].push(number);
+      series[name].values.push(number);
     }
     var list = runs || [];
     for (var i = 0; i < list.length; i++) {
@@ -838,8 +844,8 @@
         for (var p = 0; p < props.length; p++) {
           if (usedMeasured && sameToken(props[p].name, "measured")) continue;
           if (isIpmiSel(props[p].name)) {
-            var steps = bootStepSeconds(props[p].value);
-            for (var step = 0; step < steps.length; step++) add(props[p].name, steps[step]);
+            var boots = bootStateSeries(props[p].value);
+            for (var step = 0; step < boots.length; step++) add(boots[step].name, boots[step].seconds, props[p].name);
             continue;
           }
           var number = parseNumber(props[p].value);
@@ -849,7 +855,9 @@
       }
     }
     var result = [];
-    for (var s = 0; s < order.length; s++) result.push({ name: order[s], values: series[order[s]] });
+    for (var s = 0; s < order.length; s++) {
+      result.push({ name: order[s], values: series[order[s]].values, source: series[order[s]].source });
+    }
     return result;
   }
 
@@ -2984,7 +2992,7 @@
     host.innerHTML = "";
     var drawn = 0;
     for (var i = 0; i < series.length; i++) {
-      if (isHidden(series[i].name)) continue;
+      if (isHidden(series[i].source || series[i].name)) continue;
       if (!series[i].values.length) continue;
       var block = document.createElement("div");
       block.className = "panel histogram-card";
@@ -3304,6 +3312,13 @@
     for (var s = 0; s < series.length; s++) byName[series[s].name] = series[s];
     for (var n = 0; n < selected.length; n++) {
       if (!propertyShown(view, selected[n])) continue;
+      if (isIpmiSel(selected[n])) {
+        for (var b = 0; b < series.length; b++) {
+          if (series[b].source !== selected[n] || !series[b].values.length) continue;
+          plotted.push({ name: series[b].name, values: series[b].values, color: seriesColor(series[b].name, selected) });
+        }
+        continue;
+      }
       var item = byName[selected[n]];
       if (!item || !item.values.length) continue;
       plotted.push({ name: item.name, values: item.values, color: seriesColor(item.name, selected) });
