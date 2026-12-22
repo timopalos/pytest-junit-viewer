@@ -50,6 +50,7 @@ def render_page() -> str:
 <strong>Runs</strong>
 <button type="button" id="run-close">Close</button>
 </div>
+<p id="run-folder-note" class="banner"></p>
 <div id="run-list"></div>
 </div>
 </div>

@@ -657,9 +657,11 @@ def test_open_folder_reports_a_missing_path_and_a_bad_run(tmp_path: Path):
         thread.join(timeout=5)
     html = render_page()
     opener = html.split("function openRunFolder", 1)[1].split("on(document.querySelector", 1)[0]
-    assert "showError" in opener
+    assert "showRunFolderError" in opener
     assert "xhr.status !== 200" in opener
     assert "path: data.folderPath" in opener
+    assert 'id="run-folder-note"' in html
+    assert html.index('id="run-folder-note"') > html.index('id="run-popup"')
 
 
 def test_choose_folder_falls_back_when_the_helper_cannot_supply_a_path():

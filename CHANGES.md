@@ -1,5 +1,22 @@
 # Changes
 
+## 0.2.54
+
+A failed run-folder open is shown in the runs popup.
+
+- The error banner sits behind the runs popup, so a failed folder click looked like nothing happened.
+- The runs popup now shows "The run folder could not be opened." when the helper cannot open the folder.
+- On Windows the helper opens the folder with Explorer. A launch failure is returned to the page.
+- A folder dialog that cannot be opened is treated as a failure, so choosing the evidence folder falls back to the old picker.
+
+### Regression
+
+- 0.2.53 wrote the open error to the page banner. The runs popup covers that banner, so the click still looked silent. The helper also reported success after asking Windows to open the folder, without the page checking that an opened path came back.
+
+### Verification
+
+- `python -m pytest`: 45 passed. In the browser, a folder click for `2026-01-12` left the popup open and showed no error. A run id that does not match showed "The run folder could not be opened." inside the runs popup, where it was visible. Choose evidence folder still opened the old picker when the helper could not supply a path. Windows File Explorer itself was not available on this machine.
+
 ## 0.2.53
 
 The runs popup folder icon opens the run folder or shows an error.

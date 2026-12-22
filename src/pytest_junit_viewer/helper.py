@@ -89,7 +89,7 @@ def open_run_folder(root: Path, run_id: str, opener=None) -> Path:
 def open_in_file_manager(path: Path) -> None:
     """Open a folder in Windows File Explorer, or the desktop file manager."""
     if sys.platform == "win32":
-        os.startfile(str(path))  # type: ignore[attr-defined]
+        subprocess.Popen(["explorer.exe", str(path)])
         return
     subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -110,6 +110,8 @@ def pick_evidence_folder() -> Path | None:
         ]
         completed = subprocess.run(command, capture_output=True, text=True, check=False)
         chosen = (completed.stdout or "").strip()
+        if completed.returncode != 0:
+            raise RuntimeError("The folder dialog could not be opened")
         return Path(chosen) if chosen else None
     for command in (
         ["zenity", "--file-selection", "--directory", "--title=Choose evidence folder"],
