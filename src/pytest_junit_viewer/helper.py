@@ -62,31 +62,25 @@ def evidence_payload(root: Path) -> dict[str, object]:
     return {"path": str(folder), "label": folder.name, "files": files}
 
 
-_SKIP_DIR_NAMES = frozenset({
-    ".git",
-    ".cache",
-    "node_modules",
-    "AppData",
-    "Windows",
-    "$Recycle.Bin",
-})
-
-
 def locate_evidence_folder(
     name: str,
     files: list[dict[str, object]],
     roots: list[Path] | None = None,
 ) -> Path | None:
-    """Find the picked evidence folder from its name and report file sizes."""
+    """Find the picked evidence folder from its name and report file sizes.
+
+    Checks recent Windows folders and a shallow set of likely parents.
+    It does not walk home or every drive.
+    """
     if not isinstance(name, str) or not name.strip() or "/" in name or "\\" in name:
         return None
     wanted = _relative_reports(name, files)
     if not wanted:
         return None
-    for root in roots or _search_roots():
-        found = _find_named_folder(Path(root), name.strip(), wanted)
-        if found is not None:
-            return found
+    folder_name = name.strip()
+    for candidate in _candidate_folders(folder_name, roots):
+        if candidate.name == folder_name and _folder_matches(candidate, wanted):
+            return candidate.resolve()
     return None
 
 
@@ -106,35 +100,68 @@ def _relative_reports(name: str, files: list[dict[str, object]]) -> list[tuple[s
     return wanted
 
 
-def _search_roots() -> list[Path]:
-    roots = [Path.cwd(), Path.home()]
-    if sys.platform == "win32":
-        for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ":
-            drive = Path(f"{letter}:/")
-            if drive.exists():
-                roots.append(drive)
+def _candidate_folders(name: str, roots: list[Path] | None) -> list[Path]:
+    candidates: list[Path] = []
+    if roots is None:
+        candidates.extend(_recent_folder_targets())
+        roots = _likely_parents()
+    for root in roots:
+        base = Path(root)
+        candidates.append(base)
+        candidates.append(base / name)
+        try:
+            children = list(base.iterdir()) if base.is_dir() else []
+        except OSError:
+            children = []
+        for child in children:
+            if child.is_dir() and not child.name.startswith("."):
+                candidates.append(child)
+                candidates.append(child / name)
     unique: list[Path] = []
     seen: set[str] = set()
-    for root in roots:
-        key = str(root)
+    for candidate in candidates:
+        key = str(candidate)
         if key in seen:
             continue
         seen.add(key)
-        unique.append(root)
+        unique.append(candidate)
     return unique
 
 
-def _find_named_folder(root: Path, name: str, wanted: list[tuple[str, int | None]]) -> Path | None:
-    if not root.exists():
+def _likely_parents() -> list[Path]:
+    home = Path.home()
+    parents = [Path.cwd(), home, home / "Desktop", home / "Documents", home / "Downloads"]
+    return parents
+
+
+def _recent_folder_targets() -> list[Path]:
+    if sys.platform != "win32":
+        return []
+    recent = Path.home() / "AppData" / "Roaming" / "Microsoft" / "Windows" / "Recent"
+    if not recent.is_dir():
+        return []
+    links = sorted(recent.glob("*.lnk"), key=lambda item: item.stat().st_mtime, reverse=True)
+    targets: list[Path] = []
+    for link in links[:40]:
+        target = _shortcut_target(link)
+        if target is not None:
+            targets.append(target)
+    return targets
+
+
+def _shortcut_target(link: Path) -> Path | None:
+    command = [
+        "powershell",
+        "-NoProfile",
+        "-Command",
+        f"(New-Object -ComObject WScript.Shell).CreateShortcut('{str(link).replace(chr(39), chr(39)+chr(39))}').TargetPath",
+    ]
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, check=False, timeout=2)
+    except (OSError, subprocess.TimeoutExpired):
         return None
-    for dirpath, dirnames, _filenames in os.walk(root, followlinks=False):
-        dirnames[:] = [item for item in dirnames if item not in _SKIP_DIR_NAMES and not item.startswith(".")]
-        current = Path(dirpath)
-        if current.name != name:
-            continue
-        if _folder_matches(current, wanted):
-            return current.resolve()
-    return None
+    target = (completed.stdout or "").strip()
+    return Path(target) if target else None
 
 
 def _folder_matches(folder: Path, wanted: list[tuple[str, int | None]]) -> bool:

@@ -680,8 +680,12 @@ def test_helper_locates_the_picked_evidence_folder():
     html = render_page()
     assert "locateEvidencePath" in html
     assert "http://127.0.0.1:8766/locate-folder" in html
+    assert "The evidence folder is still being located." in html
+    assert "The evidence folder could not be located." in html
     assert "chooseEvidenceFolder" not in html
-    assert 'label[for="folder"]' not in html or 'for="folder"' in html
+    source = (ROOT / "src" / "pytest_junit_viewer" / "helper.py").read_text(encoding="utf-8")
+    assert "CDEFGHIJKLMNOPQRSTUVWXYZ" not in source
+    assert "os.walk(root" not in source
 
 
 def test_choose_folder_falls_back_when_the_helper_cannot_supply_a_path():

@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.57
+
+The evidence path is found without walking every drive.
+
+- After the browser folder picker, the helper checks recent Windows folders and a shallow set of likely parents. It does not walk home or every drive.
+- A folder icon click while the path is still being located waits, then opens the run folder. If the lookup fails, the runs popup says the evidence folder could not be located.
+- The yellow Choose evidence folder button still opens the browser folder picker directly. The folder icon stays immediately left of the star.
+
+### Regression
+
+- 0.2.56 walked the working directory, the home folder, and every Windows drive. A click before that lookup finished showed "The run folder could not be opened." A failed lookup showed nothing.
+
+### Verification
+
+- `python -m pytest`: 46 passed. In the browser, the yellow button opened the picker and loaded the sample evidence. The helper found `/workspace/samples/evidence` without walking drives. The folder icon sat immediately left of the star. A click while the lookup was still running showed "The evidence folder is still being located." and then opened `2026-01-12`. Windows File Explorer and the Windows Recent folder list were not available on this machine.
+
 ## 0.2.56
 
 The runs popup can open a run folder after the browser folder picker.

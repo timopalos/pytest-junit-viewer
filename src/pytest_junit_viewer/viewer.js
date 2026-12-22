@@ -1859,7 +1859,7 @@
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {}, syslogStart: null, syslogEnd: null, syslogPending: null };
+  var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {}, syslogStart: null, syslogEnd: null, syslogPending: null, folderLookup: "", pendingRunFolder: "" };
   var view = { properties: {}, favourites: [], histogramProperties: [] };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -3398,8 +3398,17 @@
   }
 
   function openRunFolder(runId) {
-    if (!data.folderPath || !runId) {
+    if (!runId) {
       showRunFolderError("The run folder could not be opened.");
+      return;
+    }
+    if (state.folderLookup === "pending") {
+      showRunFolderError("The evidence folder is still being located.");
+      state.pendingRunFolder = runId;
+      return;
+    }
+    if (!data.folderPath) {
+      showRunFolderError(state.folderLookup === "failed" ? "The evidence folder could not be located." : "The run folder could not be opened.");
       return;
     }
     var xhr = new XMLHttpRequest();
@@ -3461,18 +3470,40 @@
         size: jobs[i].file && typeof jobs[i].file.size === "number" ? jobs[i].file.size : null
       });
     }
+    state.folderLookup = "pending";
+    data.folderPath = "";
     var xhr = new XMLHttpRequest();
     xhr.open("POST", "http://127.0.0.1:8766/locate-folder");
     xhr.setRequestHeader("Content-Type", "application/json");
     xhr.onload = function () {
-      if (xhr.status !== 200) return;
+      var payload = null;
       try {
-        var payload = JSON.parse(xhr.responseText);
+        payload = JSON.parse(xhr.responseText);
       } catch (err) {
+        payload = null;
+      }
+      if (xhr.status !== 200 || !payload || !payload.path) {
+        state.folderLookup = "failed";
+        if (state.pendingRunFolder) {
+          state.pendingRunFolder = "";
+          showRunFolderError("The evidence folder could not be located.");
+        }
         return;
       }
-      if (!payload.path) return;
+      state.folderLookup = "ready";
       data.folderPath = payload.path;
+      if (state.pendingRunFolder) {
+        var runId = state.pendingRunFolder;
+        state.pendingRunFolder = "";
+        openRunFolder(runId);
+      }
+    };
+    xhr.onerror = function () {
+      state.folderLookup = "failed";
+      if (state.pendingRunFolder) {
+        state.pendingRunFolder = "";
+        showRunFolderError("The evidence folder could not be located.");
+      }
     };
     xhr.send(JSON.stringify({ name: folderLabel, files: files }));
   }
