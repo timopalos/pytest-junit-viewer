@@ -219,11 +219,6 @@ button:focus, select:focus, input:focus, .button:focus {
   gap: 12px;
   margin-bottom: 8px;
 }
-.run-evidence-path {
-  margin: 0 0 8px;
-  color: var(--text);
-  word-break: break-all;
-}
 .run-divider {
   color: var(--muted);
   font-size: 13px;

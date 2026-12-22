@@ -610,11 +610,8 @@ def test_helper_returns_the_evidence_path_and_opens_only_a_run_folder(tmp_path: 
         raise AssertionError("escaped run folder was opened")
     html = render_page()
     assert "run-folder" in html
-    assert "openRunFolder" in html
-    assert "http://127.0.0.1:8766/open-folder" in html
-    assert 'id="run-evidence-path"' in html
-    assert html.index('id="run-evidence-path"') < html.index('id="run-list"')
-    assert "The evidence folder path is not known yet." in html
+    assert "openRunXml" in html
+    assert 'id="run-evidence-path"' not in html
 
 
 def test_open_folder_reports_a_missing_path_and_a_bad_run(tmp_path: Path):
@@ -658,10 +655,11 @@ def test_open_folder_reports_a_missing_path_and_a_bad_run(tmp_path: Path):
         httpd.server_close()
         thread.join(timeout=5)
     html = render_page()
-    opener = html.split("function openRunFolder", 1)[1].split("on(document.querySelector", 1)[0]
-    assert "showRunFolderError" in opener
-    assert "xhr.status !== 200" in opener
-    assert "path: data.folderPath" in opener
+    opener = html.split("function openRunXml", 1)[1].split("function readJob", 1)[0]
+    assert "rebuildRunXml" in opener
+    assert "window.open" in opener
+    assert "locate-folder" not in opener
+    assert "open-folder" not in opener
     assert 'id="run-folder-note"' in html
     assert html.index('id="run-folder-note"') > html.index('id="run-popup"')
 
@@ -681,14 +679,10 @@ def test_confirm_folder_accepts_the_picked_evidence_folder(tmp_path: Path):
     assert evidence_matches(EVIDENCE, "evidence", files) is True
     assert evidence_matches(tmp_path, "evidence", files) is False
     html = render_page()
-    assert "confirmEvidencePath" in html
-    assert "http://127.0.0.1:8766/confirm-folder" in html
-    assert "Choose the same evidence folder to open this run." in html
-    confirm = html.split("function confirmEvidencePath", 1)[1].split("function locateEvidencePath", 1)[0]
-    before_request = confirm.split("XMLHttpRequest", 1)[0]
-    assert "showRunFolderError" in before_request
-    assert "Choose the same evidence folder to open this run." in before_request
+    assert "confirmEvidencePath" not in html
+    assert "http://127.0.0.1:8766/confirm-folder" not in html
     assert "chooseEvidenceFolder" not in html
+    assert 'for="folder"' in html
 
 
 def test_helper_locates_the_picked_evidence_folder():
@@ -720,11 +714,9 @@ def test_helper_locates_the_picked_evidence_folder():
     assert groups[0]["rows"][0]["text"] == "13:22:31 chat.da54.fullcoldstart bench"
     assert groups[0]["rows"][0]["id"] == "chat.da54.fullcoldstart-20261218T132231-329d7b"
     html = render_page()
-    assert "locateEvidencePath" in html
-    assert "http://127.0.0.1:8766/locate-folder" in html
-    assert "The evidence folder is still being located." in html
-    assert "xhr.timeout = 4000" in html
-    assert "confirmEvidencePath(pendingId)" in html
+    assert "locateEvidencePath" not in html
+    assert "http://127.0.0.1:8766/locate-folder" not in html
+    assert "openRunXml" in html
     assert "chooseEvidenceFolder" not in html
     source = (ROOT / "src" / "pytest_junit_viewer" / "helper.py").read_text(encoding="utf-8")
     assert "CDEFGHIJKLMNOPQRSTUVWXYZ" not in source
@@ -1738,6 +1730,7 @@ else if (process.argv[2] === "quickRangeMarks") result = context.JUnitViewer.qui
 else if (process.argv[2] === "quickQueryHoverValue") result = context.JUnitViewer.quickQueryHoverValue(payload.pointerX, payload.padLeft, payload.plotWidth, payload.lo, payload.hi, payload.barValue);
 else if (process.argv[2] === "quickQueryStep") result = context.JUnitViewer.quickQueryStep(payload.session, payload.click);
 else if (process.argv[2] === "runRowSelected") result = context.JUnitViewer.runRowSelected(payload.rowIndex, payload.openedIndex);
+else if (process.argv[2] === "rebuildRunXml") result = context.JUnitViewer.rebuildRunXml(payload.run);
 else throw new Error("unknown operation");
 process.stdout.write(process.argv[2] === "svgChart" || process.argv[2] === "histogram" || process.argv[2] === "overlayHistogram" ? result : JSON.stringify(result));
 """
@@ -1807,8 +1800,8 @@ def test_locate_captures_the_uploaded_evidence_path_from_a_recent_shortcut(tmp_p
     found = helper.locate_evidence_folder("evidence", files)
     assert found == evidence.resolve()
     html = render_page()
-    assert 'id="run-evidence-path"' in html
-    assert "paintEvidencePath" in html
+    assert 'id="run-evidence-path"' not in html
+    assert "openRunXml" in html
 
 
 def test_locate_does_not_pick_a_lookalike_evidence_folder(tmp_path: Path, monkeypatch):
@@ -1834,3 +1827,29 @@ def test_locate_does_not_pick_a_lookalike_evidence_folder(tmp_path: Path, monkey
     monkeypatch.setattr(helper, "_likely_parents", lambda: [tmp_path / "other", tmp_path / "uploaded"])
     found = helper.locate_evidence_folder("evidence", files)
     assert found == uploaded.resolve()
+
+
+def test_run_tool_rebuilds_junit_xml_and_path_line_is_gone():
+    report = (EVIDENCE / "2026-01-12" / "results.xml").read_text(encoding="utf-8")
+    model = _run_page_script(
+        "buildModel",
+        {"files": [{"path": "evidence/chat.da54.fullcoldstart-20261218T132231-329d7b/results.xml", "text": report}]},
+    )
+    run = model["runs"][0]
+    assert run["label"] == "chat.da54.fullcoldstart-20261218T132231-329d7b"
+    xml = _run_page_script("rebuildRunXml", {"run": run})
+    assert xml.startswith("<?xml")
+    assert "<testsuite" in xml
+    assert 'name="test_voltage"' in xml
+    assert 'name="measurement"' in xml
+    assert "voltage above the upper boundary" in xml
+    html = render_page()
+    assert 'id="run-evidence-path"' not in html
+    assert "The evidence folder path is not known yet." not in html
+    assert "locateEvidencePath" not in html
+    assert "confirmEvidencePath" not in html
+    assert "openRunFolder" not in html
+    assert "rebuildRunXml" in html
+    assert "window.open" in html
+    assert 'label[for="folder"]' in html
+    assert "chooseEvidenceFolder" not in html

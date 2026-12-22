@@ -1,5 +1,23 @@
 # Changes
 
+## 0.2.63
+
+The runs popup tool opens the rebuilt JUnit XML for that run.
+
+- Folder opening did not work. The path line at the top of the runs popup is removed, including the text that the path is not known.
+- The tool icon stays left of the star. A click rebuilds that run's JUnit XML from the report already loaded and opens the XML in a new browser tab.
+- The click uses the original run name, and it does not select the run, toggle the star, close the popup, open a folder, or ask for the evidence folder again.
+- The yellow Choose evidence folder button stays as it is.
+
+### Regression
+
+- 0.2.57 through 0.2.62 tried to open the run folder from the runs popup. That path lookup did not work on the Windows install, and the popup showed a debug path line instead of the run report.
+
+### Verification
+
+- `python -m pytest`: 51 passed.
+- After loading an evidence folder, the runs popup had no path line. The tool click opened a new tab with the rebuilt JUnit XML for `chat.da54.fullcoldstart-20261218T132231-329d7b`, including `test_voltage`. The popup stayed open, the selected run did not change, and no folder lookup was requested. The yellow button still opened the browser picker.
+
 ## 0.2.62
 
 The runs popup shows the full path of the uploaded evidence folder.

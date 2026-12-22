@@ -503,9 +503,14 @@
       for (var k = 0; k < tests.length; k++) suiteSeconds += tests[k].time;
     }
     timestamps.sort();
+    var reports = [];
+    for (var ri = 0; ri < items.length; ri++) {
+      reports.push({ path: items[ri].path, text: items[ri].text || "" });
+    }
     return {
       label: label,
       files: paths,
+      reports: reports,
       timestamp: timestamps.length ? timestamps[0] : "",
       errors: errors,
       summary: summaryOf(tests, suiteSeconds),
@@ -1853,7 +1858,8 @@
     quickQueryHoverValue: quickQueryHoverValue,
     overlayHistogram: overlayHistogram,
     overlayChoices: overlayChoices,
-    normalizeView: normalizeView
+    normalizeView: normalizeView,
+    rebuildRunXml: rebuildRunXml
   };
 
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
@@ -2067,10 +2073,10 @@
         folder.type = "button";
         folder.className = "run-folder";
         folder.setAttribute("data-run-id", row.id || "");
-        setToolIcon(folder, "Open run folder", TOOL_ICONS.folder);
+        setToolIcon(folder, "Open run XML", TOOL_ICONS.folder);
         folder.addEventListener("click", function (event) {
           event.stopPropagation();
-          openRunFolder(this.getAttribute("data-run-id"));
+          openRunXml(this.getAttribute("data-run-id"));
         });
         line.appendChild(folder);
         line.appendChild(star);
@@ -2128,7 +2134,6 @@
     var trigger = byId("run-trigger");
     if (!popup) return;
     markSelectedRun();
-    paintEvidencePath();
     popup.hidden = false;
     if (trigger) trigger.setAttribute("aria-expanded", "true");
   }
@@ -3335,7 +3340,6 @@
     showError("");
     var folderButton = document.querySelector('label[for="folder"]');
     if (folderButton) folderButton.classList.remove("needs-folder");
-    paintEvidencePath();
     fillRuns();
     fillTypes();
     render();
@@ -3391,55 +3395,85 @@
     render();
   });
   on(byId("type"), "change", render);
-  var OPEN_URL = "http://127.0.0.1:8766/open-folder";
-
   function showRunFolderError(message) {
     var note = byId("run-folder-note");
     if (note) note.textContent = message || "";
     showError(message);
   }
 
-  function paintEvidencePath() {
-    var line = byId("run-evidence-path");
-    if (!line) return;
-    line.textContent = data.folderPath || "The evidence folder path is not known yet.";
+  function xmlAttr(value) {
+    return escapeHtml(value).replace(/"/g, "&quot;");
   }
 
-  function openRunFolder(runId) {
-    if (!runId) {
-      showRunFolderError("The run folder could not be opened.");
-      return;
-    }
-    if (state.folderLookup === "pending") {
-      showRunFolderError("The evidence folder is still being located.");
-      state.pendingRunFolder = runId;
-      return;
-    }
-    if (!data.folderPath) {
-      paintEvidencePath();
-      confirmEvidencePath(runId);
-      return;
-    }
-    var xhr = new XMLHttpRequest();
-    xhr.open("POST", OPEN_URL);
-    xhr.setRequestHeader("Content-Type", "application/json");
-    xhr.onload = function () {
-      var opened = "";
-      try {
-        opened = JSON.parse(xhr.responseText).path || "";
-      } catch (err) {
-        opened = "";
+  function rebuildRunXml(run) {
+    var summary = (run && run.summary) || {};
+    var tests = (run && run.tests) || [];
+    var parts = ['<?xml version="1.0" encoding="utf-8"?>', "<testsuites>", "<testsuite"];
+    parts.push(' name="' + xmlAttr((run && run.label) || "run") + '"');
+    parts.push(' tests="' + tests.length + '"');
+    parts.push(' failures="' + (Number(summary.failed) || 0) + '"');
+    parts.push(' errors="' + (Number(summary.errors) || 0) + '"');
+    parts.push(' skipped="' + (Number(summary.skipped) || 0) + '"');
+    if (run && run.timestamp) parts.push(' timestamp="' + xmlAttr(run.timestamp) + '"');
+    if (run && run.hostname) parts.push(' hostname="' + xmlAttr(run.hostname) + '"');
+    if (summary.duration_seconds != null) parts.push(' time="' + xmlAttr(summary.duration_seconds) + '"');
+    parts.push(">");
+    var suiteProperties = (run && run.suiteProperties) || [];
+    if (suiteProperties.length) {
+      parts.push("<properties>");
+      for (var s = 0; s < suiteProperties.length; s++) {
+        parts.push('<property name="' + xmlAttr(suiteProperties[s].name) + '" value="' + xmlAttr(suiteProperties[s].value) + '"/>');
       }
-      if (xhr.status !== 200 || !opened) {
-        showRunFolderError("The run folder could not be opened.");
-        return;
+      parts.push("</properties>");
+    }
+    for (var i = 0; i < tests.length; i++) {
+      var test = tests[i];
+      parts.push('<testcase classname="' + xmlAttr(test.classname) + '" name="' + xmlAttr(test.name) + '" time="' + xmlAttr(test.time) + '"');
+      if (test.file) parts.push(' file="' + xmlAttr(test.file) + '"');
+      if (test.line) parts.push(' line="' + xmlAttr(test.line) + '"');
+      parts.push(">");
+      var properties = test.properties || [];
+      if (properties.length) {
+        parts.push("<properties>");
+        for (var p = 0; p < properties.length; p++) {
+          parts.push('<property name="' + xmlAttr(properties[p].name) + '" value="' + xmlAttr(properties[p].value) + '"/>');
+        }
+        parts.push("</properties>");
       }
-      showRunFolderError("Opened " + opened);
-    };
-    xhr.onerror = function () {
-      showRunFolderError("The run folder could not be opened.");
-    };
-    xhr.send(JSON.stringify({ run: runId, path: data.folderPath }));
+      if (test.status === "failed") {
+        parts.push('<failure message="' + xmlAttr(test.message) + '">' + escapeHtml(test.detail || "") + "</failure>");
+      } else if (test.status === "error") {
+        parts.push('<error message="' + xmlAttr(test.message) + '">' + escapeHtml(test.detail || "") + "</error>");
+      } else if (test.status === "skipped") {
+        parts.push('<skipped message="' + xmlAttr(test.message) + '">' + escapeHtml(test.detail || "") + "</skipped>");
+      }
+      if (test.system_out) parts.push("<system-out>" + escapeHtml(test.system_out) + "</system-out>");
+      if (test.system_err) parts.push("<system-err>" + escapeHtml(test.system_err) + "</system-err>");
+      parts.push("</testcase>");
+    }
+    parts.push("</testsuite>", "</testsuites>");
+    return parts.join("");
+  }
+
+  function openRunXml(runId) {
+    var run = null;
+    var runs = data.runs || [];
+    for (var i = 0; i < runs.length; i++) {
+      if (runs[i].label === runId) run = runs[i];
+    }
+    if (!run) {
+      showRunFolderError("The run XML could not be opened.");
+      return;
+    }
+    var xml = rebuildRunXml(run);
+    var blob = new Blob([xml], { type: "application/xml;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var tab = window.open(url, "_blank");
+    if (!tab) {
+      showRunFolderError("The run XML could not be opened.");
+      return;
+    }
+    showRunFolderError("");
   }
 
   on(byId("folder"), "change", function () {
@@ -3465,100 +3499,10 @@
         pending -= 1;
         if (pending === 0) {
           loadModel(buildModel(payload), folderLabel);
-          state.folderLookupRetried = false;
-          locateEvidencePath(folderLabel, jobs);
         }
       });
     }
   });
-
-  function confirmEvidencePath(runId) {
-    showRunFolderError("The evidence folder path is not known. Choose the same evidence folder to open this run.");
-    var files = state.evidenceFiles || [];
-    var xhr = new XMLHttpRequest();
-    xhr.open("POST", "http://127.0.0.1:8766/confirm-folder");
-    xhr.setRequestHeader("Content-Type", "application/json");
-    xhr.onload = function () {
-      var payload = null;
-      try {
-        payload = JSON.parse(xhr.responseText);
-      } catch (err) {
-        payload = null;
-      }
-      if (xhr.status !== 200 || !payload || !payload.path) {
-        showRunFolderError("The evidence folder path is not known. Choose the same evidence folder to open this run.");
-        return;
-      }
-      data.folderPath = payload.path;
-      paintEvidencePath();
-      openRunFolder(runId);
-    };
-    xhr.onerror = function () {
-      showRunFolderError("The evidence folder path is not known. Choose the same evidence folder to open this run.");
-    };
-    xhr.send(JSON.stringify({ name: data.folderLabel, files: files }));
-  }
-
-  function locateEvidencePath(folderLabel, jobs) {
-    var files = [];
-    for (var i = 0; i < jobs.length; i++) {
-      files.push({
-        path: jobs[i].path,
-        size: jobs[i].file && typeof jobs[i].file.size === "number" ? jobs[i].file.size : null
-      });
-    }
-    state.folderLookup = "pending";
-    if (!state.folderLookupRetried) state.folderLookupRetried = false;
-    data.folderPath = "";
-    var xhr = new XMLHttpRequest();
-    xhr.open("POST", "http://127.0.0.1:8766/locate-folder");
-    xhr.setRequestHeader("Content-Type", "application/json");
-    xhr.timeout = 4000;
-    function finishLookup(path) {
-      if (path) {
-        state.folderLookup = "ready";
-        data.folderPath = path;
-        paintEvidencePath();
-        if (state.pendingRunFolder) {
-          var runId = state.pendingRunFolder;
-          state.pendingRunFolder = "";
-          openRunFolder(runId);
-        }
-        return;
-      }
-      state.folderLookup = "failed";
-      paintEvidencePath();
-      if (state.pendingRunFolder) {
-        var pendingId = state.pendingRunFolder;
-        state.pendingRunFolder = "";
-        confirmEvidencePath(pendingId);
-      }
-    }
-    xhr.onload = function () {
-      var payload = null;
-      try {
-        payload = JSON.parse(xhr.responseText);
-      } catch (err) {
-        payload = null;
-      }
-      var path = xhr.status === 200 && payload && payload.path ? payload.path : "";
-      if (!path && !state.folderLookupRetried) {
-        state.folderLookupRetried = true;
-        setTimeout(function () { locateEvidencePath(folderLabel, jobs); }, 400);
-        return;
-      }
-      finishLookup(path);
-    };
-    xhr.onerror = function () {
-      finishLookup("");
-    };
-    xhr.ontimeout = function () {
-      finishLookup("");
-    };
-    xhr.send(JSON.stringify({ name: folderLabel, files: files }));
-    state.evidenceFiles = files;
-    data.folderLabel = folderLabel;
-  }
 
   function readJob(job, done) {
     var reader = new FileReader();
