@@ -1,5 +1,24 @@
 # Changes
 
+## 0.2.60
+
+The folder icon click finishes and opens the original run subfolder.
+
+- Locate stayed pending on Windows because it ran a Windows search query and then one PowerShell lookup for each of up to 40 recent shortcuts before it checked any folder. A folder icon click during that wait showed "The evidence folder is still being located."
+- Locate now checks the last browser folder and a shallow set of parents, and it stops. The page also ends a lookup that does not return.
+- When the evidence path is known, the folder icon opens that run's original subfolder, such as `evidence/chat.da54.fullcoldstart-20261218T132231-329d7b`. The popup label is not used as the folder name.
+- If the path is still not known, the click asks for the same evidence folder instead of staying on the pending message.
+- The yellow Choose evidence folder button still opens the browser picker directly.
+
+### Regression
+
+- 0.2.58 and 0.2.59 collected Windows search results and recent shortcuts with sequential PowerShell calls. That lookup could stay unfinished, so the runs popup kept showing "The evidence folder is still being located."
+
+### Verification
+
+- `python -m pytest`: 48 passed.
+- Locate of `/workspace/opened-evidence/evidence` with run subfolder `chat.da54.fullcoldstart-20261218T132231-329d7b` returned in 0.02s and no longer waits on shortcut PowerShell calls. After the picker load, the folder icon opened that original run folder. A lookup that never returned no longer left the popup on "The evidence folder is still being located." The yellow button still opened the browser picker. Windows File Explorer was not checked on this machine.
+
 ## 0.2.59
 
 The folder icon asks for the evidence folder when the path is not known.

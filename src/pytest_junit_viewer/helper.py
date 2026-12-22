@@ -78,8 +78,9 @@ def locate_evidence_folder(
 ) -> Path | None:
     """Find the picked evidence folder from its name and report file sizes.
 
-    Checks recent Windows folders and a shallow set of likely parents.
-    It does not walk home or every drive.
+    Checks the last browser folder and a shallow set of likely parents.
+    It does not walk home or every drive, and it does not wait on Windows
+    search or recent-shortcut lookups.
     """
     if not isinstance(name, str) or not name.strip() or "/" in name or "\\" in name:
         return None
@@ -124,8 +125,6 @@ def _candidate_folders(name: str, roots: list[Path] | None) -> list[Path]:
     candidates: list[Path] = []
     if roots is None:
         candidates.extend(_browser_last_directories())
-        candidates.extend(_indexed_folders(name))
-        candidates.extend(_recent_folder_targets())
         roots = _likely_parents()
     for root in roots:
         base = Path(root)
@@ -189,66 +188,6 @@ def _preference_directory(prefs: Path) -> Path | None:
     if not isinstance(directory, str) or not directory.strip():
         return None
     return Path(directory)
-
-
-def _indexed_folders(name: str) -> list[Path]:
-    if sys.platform != "win32" or not name:
-        return []
-    safe = name.replace("'", "''")
-    command = [
-        "powershell",
-        "-NoProfile",
-        "-Command",
-        (
-            "$con = New-Object -ComObject ADODB.Connection; "
-            "$rs = New-Object -ComObject ADODB.Recordset; "
-            "$con.Open(\"Provider=Search.CollatorDSO;Extended Properties='Application=Windows';\"); "
-            "$rs.Open(\"SELECT System.ItemPathDisplay FROM SYSTEMINDEX WHERE System.FileName = '"
-            + safe
-            + "' AND System.ItemType = 'Directory'\", $con); "
-            "while (-not $rs.EOF) { $rs.Fields.Item('System.ItemPathDisplay').Value; $rs.MoveNext() }"
-        ),
-    ]
-    try:
-        completed = subprocess.run(command, capture_output=True, text=True, check=False, timeout=8)
-    except (OSError, subprocess.TimeoutExpired):
-        return []
-    folders: list[Path] = []
-    for line in (completed.stdout or "").splitlines():
-        text = line.strip()
-        if text:
-            folders.append(Path(text))
-    return folders
-
-
-def _recent_folder_targets() -> list[Path]:
-    if sys.platform != "win32":
-        return []
-    recent = Path.home() / "AppData" / "Roaming" / "Microsoft" / "Windows" / "Recent"
-    if not recent.is_dir():
-        return []
-    links = sorted(recent.glob("*.lnk"), key=lambda item: item.stat().st_mtime, reverse=True)
-    targets: list[Path] = []
-    for link in links[:40]:
-        target = _shortcut_target(link)
-        if target is not None:
-            targets.append(target)
-    return targets
-
-
-def _shortcut_target(link: Path) -> Path | None:
-    command = [
-        "powershell",
-        "-NoProfile",
-        "-Command",
-        f"(New-Object -ComObject WScript.Shell).CreateShortcut('{str(link).replace(chr(39), chr(39)+chr(39))}').TargetPath",
-    ]
-    try:
-        completed = subprocess.run(command, capture_output=True, text=True, check=False, timeout=2)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    target = (completed.stdout or "").strip()
-    return Path(target) if target else None
 
 
 def _folder_matches(folder: Path, wanted: list[tuple[str, int | None]]) -> bool:

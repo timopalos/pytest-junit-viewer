@@ -716,11 +716,49 @@ def test_helper_locates_the_picked_evidence_folder():
     assert "locateEvidencePath" in html
     assert "http://127.0.0.1:8766/locate-folder" in html
     assert "The evidence folder is still being located." in html
-    assert "The evidence folder could not be located." in html
+    assert "xhr.timeout = 4000" in html
+    assert "confirmEvidencePath(pendingId)" in html
     assert "chooseEvidenceFolder" not in html
     source = (ROOT / "src" / "pytest_junit_viewer" / "helper.py").read_text(encoding="utf-8")
     assert "CDEFGHIJKLMNOPQRSTUVWXYZ" not in source
     assert "os.walk(root" not in source
+
+
+def test_locate_finishes_without_waiting_on_windows_shortcut_lookups(tmp_path: Path, monkeypatch):
+    import time
+
+    from pytest_junit_viewer import helper
+
+    evidence = tmp_path / "evidence"
+    run = evidence / "chat.da54.fullcoldstart-20261218T132231-329d7b"
+    run.mkdir(parents=True)
+    report = run / "results.xml"
+    report.write_text("<testsuite name='run'></testsuite>", encoding="utf-8")
+    files = [{"path": "evidence/" + run.name + "/results.xml", "size": report.stat().st_size}]
+
+    calls = []
+
+    def slow_powershell(command, capture_output=True, text=True, check=False, timeout=None):
+        calls.append(command)
+        time.sleep(0.05)
+        raise helper.subprocess.TimeoutExpired(command, timeout or 2)
+
+    fake_home = tmp_path / "home"
+    recent_dir = fake_home / "AppData" / "Roaming" / "Microsoft" / "Windows" / "Recent"
+    recent_dir.mkdir(parents=True)
+    for index in range(40):
+        (recent_dir / f"link{index}.lnk").write_text("shortcut", encoding="utf-8")
+
+    monkeypatch.setattr(helper.sys, "platform", "win32")
+    monkeypatch.setattr(helper.subprocess, "run", slow_powershell)
+    monkeypatch.setattr(helper.Path, "home", classmethod(lambda cls: fake_home))
+    monkeypatch.setattr(helper, "_likely_parents", lambda: [tmp_path])
+    started = time.time()
+    found = helper.locate_evidence_folder("evidence", files)
+    elapsed = time.time() - started
+    assert found == evidence.resolve()
+    assert elapsed < 1
+    assert calls == []
 
 
 def test_choose_folder_falls_back_when_the_helper_cannot_supply_a_path():
