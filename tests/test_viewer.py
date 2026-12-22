@@ -2043,3 +2043,39 @@ def test_two_custom_histograms_save_without_clobbering_the_view(tmp_path: Path):
     html = render_page()
     assert "customHistograms" in html
     assert "Add histogram" in html
+
+
+def test_ipmi_sel_histogram_uses_boot_state_step_times():
+    sel = "\n".join(
+        [
+            "1 | 12/22/26 | 11:47:09 UTC | OEM System Event #0x02 | 0xA0 - Boot State 0x0002 | Asserted",
+            "2 | 12/22/26 | 11:47:31 UTC | OEM System Event #0x05 | 0xA3 - BIST State 0x0040 | Asserted",
+            "3 | 12/22/26 | 11:47:31 UTC | OEM System Event #0x02 | 0xA0 - Boot State 0x0003 | Asserted",
+            "4 | 12/22/26 | 11:47:34 UTC | OEM System Event #0x02 | 0xA0 - Boot State 0x0004 | Asserted",
+            "5 | 12/22/26 | 11:47:35 UTC | OEM System Event #0x02 | 0xA0 - Boot State 0x0005 | Asserted",
+            "6 | 12/22/26 | 11:47:37 UTC | OEM System Event #0x02 | 0xA0 - Boot State 0x0006 | Asserted",
+            "7 | 12/22/26 | 11:47:38 UTC | OEM System Event #0x05 | 0xA3 - BIST State 0x0001 | Asserted",
+        ]
+    )
+    report = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<testsuite name="pytest" tests="1" timestamp="2026-12-22T11:47:09" hostname="bench">\n'
+        '  <testcase classname="bench" name="test_boot" time="0.01">\n'
+        "    <properties>\n"
+        f'      <property name="H1_13.ipmi_sel" value="{sel.replace(chr(10), "&#10;")}"/>\n'
+        '      <property name="odf_seconds" value="12"/>\n'
+        "    </properties>\n"
+        "  </testcase>\n"
+        "</testsuite>\n"
+    )
+    model = _run_page_script(
+        "buildModel",
+        {"files": [{"path": "evidence/boot/junit.xml", "text": report}]},
+    )
+    series = _run_page_script(
+        "numericSeries",
+        {"runs": model["runs"], "kind": "classname", "value": "bench"},
+    )
+    by_name = {item["name"]: item["values"] for item in series}
+    assert by_name["H1_13.ipmi_sel"] == [22, 3, 1, 2]
+    assert by_name["odf_seconds"] == [12]

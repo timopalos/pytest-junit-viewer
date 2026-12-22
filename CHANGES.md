@@ -1,5 +1,24 @@
 # Changes
 
+## 0.2.68
+
+The ipmi_sel histogram shows Boot State step times.
+
+- This applies only to `ipmi_sel` and a prefixed name such as `H1_13.ipmi_sel`.
+- When that property is shown, Boot State lines are read and BIST State lines are ignored.
+- Each step time is the seconds from one Boot State timestamp to the next.
+- Those step times use the existing histogram cards on Across runs and This run.
+- Other properties keep their current histogram behavior. Showing or hiding `ipmi_sel` still uses the saved view.
+
+### Regression
+
+- A shown `ipmi_sel` value is a SEL log, not a single number, so the histogram previously drew no step times for it.
+
+### Verification
+
+- `python -m pytest`: 57 passed.
+- The sample SEL log produced step times 22, 3, 1, and 2 seconds. The Across runs card showed count 4, min 1, max 22, and expanded to bars.
+
 ## 0.2.67
 
 Several custom histograms can be saved.

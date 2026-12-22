@@ -789,6 +789,29 @@
     return Number(value).toFixed(2);
   }
 
+  function isIpmiSel(name) {
+    var text = String(name || "");
+    return text === "ipmi_sel" || text.slice(-9) === ".ipmi_sel";
+  }
+
+  function bootStepSeconds(value) {
+    var lines = propertyDisplayText(value).split("\n");
+    var stamps = [];
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].indexOf("Boot State") < 0) continue;
+      var match = /(\d{2}):(\d{2}):(\d{2})/.exec(lines[i]);
+      if (!match) continue;
+      stamps.push(Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]));
+    }
+    var steps = [];
+    for (var s = 1; s < stamps.length; s++) {
+      var delta = stamps[s] - stamps[s - 1];
+      if (delta < 0) delta += 86400;
+      steps.push(delta);
+    }
+    return steps;
+  }
+
   function numericSeries(runs, kind, value) {
     var sel = { kind: kind, value: value };
     var series = {};
@@ -814,6 +837,11 @@
         var props = test.properties || [];
         for (var p = 0; p < props.length; p++) {
           if (usedMeasured && sameToken(props[p].name, "measured")) continue;
+          if (isIpmiSel(props[p].name)) {
+            var steps = bootStepSeconds(props[p].value);
+            for (var step = 0; step < steps.length; step++) add(props[p].name, steps[step]);
+            continue;
+          }
           var number = parseNumber(props[p].value);
           if (number === null) continue;
           add(props[p].name, number);
