@@ -195,7 +195,8 @@ button:focus, select:focus, input:focus, .button:focus {
   gap: 12px;
 }
 .card-head h3 { flex: 1 1 auto; margin: 0 0 8px; }
-.show-card-properties { flex: 0 0 auto; margin: 0; }
+.show-card-properties, .copy-syslog { flex: 0 0 auto; margin: 0; }
+.card-head .copy-syslog { margin-right: 8px; }
 .run-popup[hidden] { display: none; }
 .run-popup { position: fixed; inset: 0; z-index: 30; }
 .run-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); }
@@ -270,6 +271,7 @@ article.test[data-status="skipped"] { border-left-color: var(--skipped); }
 .is-hidden { display: none; }
 .meta { color: var(--muted); font-size: 14px; margin: 0 0 8px; }
 .test-times { color: var(--muted); font-size: 14px; margin: 0 0 4px; }
+.test-start.is-syslog-pick, .test-end.is-syslog-pick { color: #f5d76e; }
 .measure {
   display: flex;
   flex-wrap: wrap;

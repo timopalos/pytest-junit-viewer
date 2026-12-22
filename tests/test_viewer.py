@@ -565,6 +565,32 @@ def test_test_cards_show_start_and_end_from_the_suite_timestamp():
     assert "testSchedule(run.timestamp, tests)" in html
 
 
+def test_syslog_command_uses_card_times_and_orders_the_range():
+    assert _run_page_script("syslogStamp", {"stamp": "2026-01-12 08:00:00.012"}) == "Jan 12 08:00:00"
+    assert _run_page_script("syslogStamp", {"stamp": "2026-12-01 18:36:40"}) == "Dec 01 18:36:40"
+    assert _run_page_script("syslogStamp", {"stamp": "2026-12-21 18:36:40.5"}) == "Dec 21 18:36:40"
+    command = _run_page_script(
+        "syslogCommand",
+        {"start": "Dec 21 18:36:40", "end": "Dec 21 18:39:30"},
+    )
+    assert command == (
+        'awk -v start_time="Dec 21 18:36:40" -v end_time="Dec 21 18:39:30" '
+        '\'{t=sprintf("%s %02d %s",$1,$2,$3); if(t>start_time && t<=end_time) print}\' /var/log/syslog'
+    )
+    ordered = _run_page_script(
+        "orderSyslogRange",
+        {"first": "Dec 21 18:39:30", "second": "Dec 21 18:36:40"},
+    )
+    assert ordered == {"start": "Dec 21 18:36:40", "end": "Dec 21 18:39:30"}
+    html = render_page()
+    assert "copy-syslog" in html
+    assert "execCommand(\"copy\")" in html
+    assert 'copy.className = "copy-syslog"' in html
+    assert html.index('copy.className = "copy-syslog"') < html.index('toggle.className = "show-card-properties"')
+    assert "head.appendChild(copy);" in html
+    assert html.index("head.appendChild(copy);") < html.index("head.appendChild(toggle);")
+
+
 def test_failed_error_and_skipped_cards_jump_to_the_matching_filter():
     assert _run_page_script("summaryCardFilter", {"label": "Failed"}) == "failed"
     assert _run_page_script("summaryCardFilter", {"label": "Errors"}) == "error"
@@ -1511,6 +1537,9 @@ else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVis
 else if (process.argv[2] === "statusFilterCounts") result = context.JUnitViewer.statusFilterCounts(payload.tests, payload.selection, payload.query);
 else if (process.argv[2] === "summaryCardFilter") result = context.JUnitViewer.summaryCardFilter(payload.label);
 else if (process.argv[2] === "testSchedule") result = context.JUnitViewer.testSchedule(payload.timestamp, payload.tests);
+else if (process.argv[2] === "syslogStamp") result = context.JUnitViewer.syslogStamp(payload.stamp);
+else if (process.argv[2] === "syslogCommand") result = context.JUnitViewer.syslogCommand(payload.start, payload.end);
+else if (process.argv[2] === "orderSyslogRange") result = context.JUnitViewer.orderSyslogRange(payload.first, payload.second);
 else if (process.argv[2] === "propertySuggestions") result = context.JUnitViewer.propertySuggestions(payload.names, payload.query, payload.caret);
 else if (process.argv[2] === "acceptPropertySuggestion") result = context.JUnitViewer.acceptPropertySuggestion(payload.query, payload.caret, payload.name);
 else if (process.argv[2] === "propertyDisplayText") result = context.JUnitViewer.propertyDisplayText(payload.value);

@@ -375,6 +375,25 @@
     return stamp + "." + pad(fraction, digits);
   }
 
+  function syslogStamp(stamp) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(String(stamp || ""));
+    if (!match) return "";
+    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var month = months[Number(match[2]) - 1] || "";
+    var day = match[3];
+    return month + " " + day + " " + match[4] + ":" + match[5] + ":" + match[6];
+  }
+
+  function syslogCommand(start, end) {
+    return 'awk -v start_time="' + start + '" -v end_time="' + end +
+      '" \'{t=sprintf("%s %02d %s",$1,$2,$3); if(t>start_time && t<=end_time) print}\' /var/log/syslog';
+  }
+
+  function orderSyslogRange(first, second) {
+    if (String(second) < String(first)) return { start: second, end: first };
+    return { start: first, end: second };
+  }
+
   function testSchedule(timestamp, tests) {
     var base = parseSuiteTimestamp(timestamp);
     if (base === null) return [];
@@ -1816,6 +1835,9 @@
     statusFilterCounts: statusFilterCounts,
     summaryCardFilter: summaryCardFilter,
     testSchedule: testSchedule,
+    syslogStamp: syslogStamp,
+    syslogCommand: syslogCommand,
+    orderSyslogRange: orderSyslogRange,
     parsePropertyQuery: parsePropertyQuery,
     propertySuggestions: propertySuggestions,
     acceptPropertySuggestion: acceptPropertySuggestion,
@@ -1837,7 +1859,7 @@
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {} };
+  var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {}, syslogStart: null, syslogEnd: null, syslogPending: null };
   var view = { properties: {}, favourites: [], histogramProperties: [] };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -1860,7 +1882,8 @@
     times: toolSvg('<path d="M7 7l10 10M17 7L7 17"/>'),
     eye: toolSvg('<path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5z"/><circle cx="12" cy="12" r="2.2"/>'),
     eyeOff: toolSvg('<path d="M3 3l18 18"/><path d="M9.5 6.2A10 10 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3.2 3.6"/><path d="M6.2 8.2A16 16 0 0 0 2.5 12S6 18 12 18a10 10 0 0 0 3.2-.5"/>'),
-    lines: toolSvg('<path d="M5 7h14M5 12h14M5 17h14"/>')
+    lines: toolSvg('<path d="M5 7h14M5 12h14M5 17h14"/>'),
+    syslog: toolSvg('<path d="M8 7h11v12H8z"/><path d="M5 4h11v3"/><path d="M11 11h5M11 14h5"/>')
   };
 
   function setToolIcon(node, label, icon) {
@@ -2480,6 +2503,14 @@
     head.className = "card-head";
     var heading = document.createElement("h3");
     heading.textContent = test.name || "(unnamed)";
+    var copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "copy-syslog";
+    setToolIcon(copy, "Copy syslog command", TOOL_ICONS.syslog);
+    copy.addEventListener("click", function (event) {
+      event.stopPropagation();
+      pickSyslogTime(index);
+    });
     var toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "show-card-properties";
@@ -2491,13 +2522,23 @@
       renderTests(state.currentRun);
     });
     head.appendChild(heading);
+    head.appendChild(copy);
     head.appendChild(toggle);
     article.appendChild(head);
     var schedule = state.testSchedule || [];
     if (schedule[index]) {
       var times = document.createElement("p");
       times.className = "test-times";
-      times.textContent = "Start " + schedule[index].start + " · End " + schedule[index].end;
+      times.appendChild(document.createTextNode("Start "));
+      var startStamp = document.createElement("span");
+      startStamp.className = "test-start";
+      startStamp.textContent = schedule[index].start;
+      times.appendChild(startStamp);
+      times.appendChild(document.createTextNode(" · End "));
+      var endStamp = document.createElement("span");
+      endStamp.className = "test-end";
+      endStamp.textContent = schedule[index].end;
+      times.appendChild(endStamp);
       article.appendChild(times);
     }
     var meta = document.createElement("p");
@@ -2735,6 +2776,61 @@
     }
   }
 
+  function pickSyslogTime(index) {
+    var schedule = state.testSchedule || [];
+    if (!schedule[index]) return;
+    if (state.syslogPending === null) {
+      state.syslogPending = index;
+      state.syslogStart = { index: index, stamp: syslogStamp(schedule[index].start) };
+      state.syslogEnd = null;
+      paintSyslogHighlights();
+      return;
+    }
+    var startRaw = schedule[state.syslogStart.index].start;
+    var endRaw = schedule[index].end;
+    var ordered = orderSyslogRange(startRaw, endRaw);
+    state.syslogStart = { index: state.syslogStart.index, stamp: syslogStamp(startRaw) };
+    state.syslogEnd = { index: index, stamp: syslogStamp(endRaw) };
+    state.syslogPending = null;
+    paintSyslogHighlights();
+    copyText(syslogCommand(syslogStamp(ordered.start), syslogStamp(ordered.end)));
+  }
+
+  function paintSyslogHighlights() {
+    var starts = document.querySelectorAll("#tests .test-start");
+    var ends = document.querySelectorAll("#tests .test-end");
+    for (var i = 0; i < starts.length; i++) starts[i].classList.remove("is-syslog-pick");
+    for (var j = 0; j < ends.length; j++) ends[j].classList.remove("is-syslog-pick");
+    if (state.syslogStart) {
+      var startCard = document.querySelector('#tests article[data-index="' + state.syslogStart.index + '"] .test-start');
+      if (startCard) startCard.classList.add("is-syslog-pick");
+    }
+    if (state.syslogEnd) {
+      var endCard = document.querySelector('#tests article[data-index="' + state.syslogEnd.index + '"] .test-end');
+      if (endCard) endCard.classList.add("is-syslog-pick");
+    }
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(function () { copyTextFallback(text); });
+      return;
+    }
+    copyTextFallback(text);
+  }
+
+  function copyTextFallback(text) {
+    var box = document.createElement("textarea");
+    box.value = text;
+    box.setAttribute("readonly", "readonly");
+    box.style.position = "fixed";
+    box.style.left = "-9999px";
+    document.body.appendChild(box);
+    box.select();
+    document.execCommand("copy");
+    document.body.removeChild(box);
+  }
+
   function renderTests(run) {
     var host = byId("tests");
     host.innerHTML = "";
@@ -2746,6 +2842,7 @@
     state.currentRun = run;
     state.testSchedule = testSchedule(run.timestamp, tests);
     for (var i = 0; i < tests.length; i++) host.appendChild(testArticle(tests[i], i));
+    paintSyslogHighlights();
     applyFilter();
     refreshPropertySuggestions();
   }

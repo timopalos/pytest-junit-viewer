@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.50
+
+Each test card can copy a syslog range command.
+
+- A new button sits immediately left of Show properties. The first click highlights that card's start time. The second click highlights the end time of the same card or another card, then copies the awk command.
+- Times are converted to `Jan 12 08:00:00`, dropping milliseconds. The day is zero-padded so it matches the awk `sprintf` comparison. If the second time is earlier, the earlier time becomes `start_time`.
+- The clipboard write falls back to `execCommand("copy")` so it works when the page is opened as `file://` in Edge. The yellow highlights stay until the next first click. The copy button does not toggle properties.
+
+### Regression
+
+- Test cards used to offer only the properties eye, so a syslog range had to be typed by hand from the card times.
+
+### Verification
+
+- `python -m pytest`: 42 passed. In the browser with the sample evidence, the first click highlighted `test_voltage` start in yellow. The second click on `test_current` highlighted that card's end in yellow. The clipboard held `awk -v start_time="Jan 12 08:00:00" -v end_time="Jan 12 08:00:00" '{t=sprintf("%s %02d %s",$1,$2,$3); if(t>start_time && t<=end_time) print}' /var/log/syslog`. The copy button sits left of the properties eye and did not toggle properties.
+
 ## 0.2.49
 
 Each test card shows the calculated start and end time.
