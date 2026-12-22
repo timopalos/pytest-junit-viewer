@@ -1063,6 +1063,7 @@ def test_histogram_zoom_uses_the_query_range_and_restores_the_full_range():
     assert "height: 41.19px" in html
     assert "histogram-tools" in html
     assert ".histogram-card:not(.is-expanded) .histogram-tools" in html
+    assert ".histogram-card:not(.is-expanded) .dynamic-add" not in html
     assert "button.tool-icon, label.button.tool-icon" in html
     assert html.count("height: 41.19px") >= 2
     assert 'state.logScale ? "LIN" : "LOG"' in html

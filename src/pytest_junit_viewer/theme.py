@@ -264,7 +264,6 @@ pre {
 }
 .histogram-tools .quick-query, .histogram-tools .y-scale, .histogram-tools .zoom-tool { margin: 0; }
 .histogram-card:not(.is-expanded) .histogram-tools,
-.histogram-card:not(.is-expanded) .dynamic-add,
 .histogram-card:not(.is-expanded) .dynamic-chip button { display: none; }
 button.tool-icon, label.button.tool-icon {
   width: 52px;

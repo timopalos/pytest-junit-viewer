@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.42
+
+A collapsed custom histogram still shows +.
+
+- The + button stays visible while the custom histogram is collapsed, on Across runs and This run.
+- Quick query, the log/lin button, Zoom, and Remove stay hidden until the card is expanded.
+- A click on + opens the property popup and does not toggle the card. Adding a property still leaves the popup open. Close, a click outside, and Escape still close it.
+
+### Regression
+
+- The previous fix showed + only after the custom histogram was expanded. A collapsed custom histogram still hid +, so the add control was easy to miss.
+
+### Verification
+
+- `python -m pytest` checks that a collapsed card still hides the other tools.
+
 ## 0.2.41
 
 The + button is available again on an expanded custom histogram.
