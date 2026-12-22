@@ -2128,6 +2128,7 @@
     var trigger = byId("run-trigger");
     if (!popup) return;
     markSelectedRun();
+    paintEvidencePath();
     popup.hidden = false;
     if (trigger) trigger.setAttribute("aria-expanded", "true");
   }
@@ -3334,6 +3335,7 @@
     showError("");
     var folderButton = document.querySelector('label[for="folder"]');
     if (folderButton) folderButton.classList.remove("needs-folder");
+    paintEvidencePath();
     fillRuns();
     fillTypes();
     render();
@@ -3397,6 +3399,12 @@
     showError(message);
   }
 
+  function paintEvidencePath() {
+    var line = byId("run-evidence-path");
+    if (!line) return;
+    line.textContent = data.folderPath || "The evidence folder path is not known yet.";
+  }
+
   function openRunFolder(runId) {
     if (!runId) {
       showRunFolderError("The run folder could not be opened.");
@@ -3408,6 +3416,7 @@
       return;
     }
     if (!data.folderPath) {
+      paintEvidencePath();
       confirmEvidencePath(runId);
       return;
     }
@@ -3425,7 +3434,7 @@
         showRunFolderError("The run folder could not be opened.");
         return;
       }
-      showRunFolderError("");
+      showRunFolderError("Opened " + opened);
     };
     xhr.onerror = function () {
       showRunFolderError("The run folder could not be opened.");
@@ -3463,6 +3472,7 @@
   });
 
   function confirmEvidencePath(runId) {
+    showRunFolderError("The evidence folder path is not known. Choose the same evidence folder to open this run.");
     var files = state.evidenceFiles || [];
     var xhr = new XMLHttpRequest();
     xhr.open("POST", "http://127.0.0.1:8766/confirm-folder");
@@ -3479,6 +3489,7 @@
         return;
       }
       data.folderPath = payload.path;
+      paintEvidencePath();
       openRunFolder(runId);
     };
     xhr.onerror = function () {
@@ -3505,6 +3516,7 @@
       if (path) {
         state.folderLookup = "ready";
         data.folderPath = path;
+        paintEvidencePath();
         if (state.pendingRunFolder) {
           var runId = state.pendingRunFolder;
           state.pendingRunFolder = "";
@@ -3513,6 +3525,7 @@
         return;
       }
       state.folderLookup = "failed";
+      paintEvidencePath();
       if (state.pendingRunFolder) {
         var pendingId = state.pendingRunFolder;
         state.pendingRunFolder = "";

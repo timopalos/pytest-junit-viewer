@@ -227,7 +227,7 @@ def open_run_folder(root: Path, run_id: str, opener=None) -> Path:
 def open_in_file_manager(path: Path) -> None:
     """Open a folder in Windows File Explorer, or the desktop file manager."""
     if sys.platform == "win32":
-        subprocess.Popen(["explorer.exe", str(path)])
+        os.startfile(str(path))
         return
     subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -241,9 +241,13 @@ def pick_evidence_folder() -> Path | None:
             "-Command",
             (
                 "Add-Type -AssemblyName System.Windows.Forms; "
+                "$owner = New-Object System.Windows.Forms.Form; "
+                "$owner.TopMost = $true; "
+                "$owner.ShowInTaskbar = $false; "
                 "$dialog = New-Object System.Windows.Forms.FolderBrowserDialog; "
                 "$dialog.Description = 'Choose evidence folder'; "
-                "if ($dialog.ShowDialog() -eq 'OK') { $dialog.SelectedPath }"
+                "if ($dialog.ShowDialog($owner) -eq 'OK') { $dialog.SelectedPath }; "
+                "$owner.Dispose()"
             ),
         ]
         completed = subprocess.run(command, capture_output=True, text=True, check=False)

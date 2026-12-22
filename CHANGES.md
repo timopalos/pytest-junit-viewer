@@ -1,5 +1,23 @@
 # Changes
 
+## 0.2.61
+
+The runs popup shows the evidence folder path, and a folder icon click shows a result.
+
+- A folder icon click could highlight the button and show nothing else. When the path was known, opening the run folder cleared the popup note. When the path was not known, the click waited on the folder dialog with no message in the popup.
+- The top of the runs popup now shows the full evidence folder path. If that path is not known yet, the popup says so.
+- A folder icon click opens the original run subfolder and shows the opened path in the popup. If the evidence path is not known, the popup says to choose the same evidence folder before the dialog returns.
+- The yellow Choose evidence folder button still opens the browser picker directly.
+
+### Regression
+
+- 0.2.60 finished the lookup, but a folder icon click could leave only the button highlight. A successful open cleared the note, and a missing path started the folder dialog with no visible popup message.
+
+### Verification
+
+- `python -m pytest`: 48 passed.
+- After loading `/home/ubuntu/silent-evidence/evidence`, the runs popup showed that full path. The folder icon opened `chat.da54.fullcoldstart-20261218T132231-329d7b` and the popup showed the opened path. With the path unknown, the popup said the path is not known yet, and the click showed the choose-folder message while the runs popup stayed open. The yellow button still opened the browser picker. Windows File Explorer was not checked on this machine.
+
 ## 0.2.60
 
 The folder icon click finishes and opens the original run subfolder.

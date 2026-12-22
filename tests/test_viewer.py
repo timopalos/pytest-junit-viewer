@@ -612,6 +612,9 @@ def test_helper_returns_the_evidence_path_and_opens_only_a_run_folder(tmp_path: 
     assert "run-folder" in html
     assert "openRunFolder" in html
     assert "http://127.0.0.1:8766/open-folder" in html
+    assert 'id="run-evidence-path"' in html
+    assert html.index('id="run-evidence-path"') < html.index('id="run-list"')
+    assert "The evidence folder path is not known yet." in html
 
 
 def test_open_folder_reports_a_missing_path_and_a_bad_run(tmp_path: Path):
@@ -681,6 +684,10 @@ def test_confirm_folder_accepts_the_picked_evidence_folder(tmp_path: Path):
     assert "confirmEvidencePath" in html
     assert "http://127.0.0.1:8766/confirm-folder" in html
     assert "Choose the same evidence folder to open this run." in html
+    confirm = html.split("function confirmEvidencePath", 1)[1].split("function locateEvidencePath", 1)[0]
+    before_request = confirm.split("XMLHttpRequest", 1)[0]
+    assert "showRunFolderError" in before_request
+    assert "Choose the same evidence folder to open this run." in before_request
     assert "chooseEvidenceFolder" not in html
 
 
