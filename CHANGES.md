@@ -14,7 +14,7 @@ A collapsed custom histogram still shows +.
 
 ### Verification
 
-- `python -m pytest` checks that a collapsed card still hides the other tools.
+- `python -m pytest`: 37 passed. A collapsed card still hides the other tools. In the browser, a collapsed custom histogram shows + on Across runs and This run, + opens the popup without expanding the card, and adding a property leaves the popup open.
 
 ## 0.2.41
 
