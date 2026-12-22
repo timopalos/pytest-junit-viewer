@@ -314,6 +314,7 @@ def test_opening_the_page_starts_the_writer_and_saves_the_view(tmp_path: Path):
             "properties": {"requirement": "hidden", "component": "shown"},
             "favourites": [],
             "histogramProperties": [],
+            "customHistograms": [[]],
         }
         text = view_file.read_text(encoding="utf-8")
         assert "REQ-15" not in text
@@ -945,14 +946,14 @@ def test_dynamic_histogram_shares_shown_properties_on_one_axis():
     assert html.index('id="dynamic-run"') < html.index('id="run-charts"')
     assert 'id="dynamic-popup"' in html
     assert 'id="dynamic-close"' in html
-    assert 'bindHistogramCard(block, block.querySelector(".chart"), scope + ":dynamic")' in html
-    add_handler = html.split("state.dynamicProperties.push(this.textContent);", 1)[1][:160]
+    assert 'bindHistogramCard(block, block.querySelector(".chart"), scope + ":dynamic:" + histogramIndex)' in html
+    add_handler = html.split("state.customHistograms[index].push(this.textContent);", 1)[1][:160]
     assert "closeDynamicPopup()" not in add_handler
     assert "render();" in add_handler
-    assert "openDynamicPopup();" in add_handler
+    assert "openDynamicPopup(index);" in add_handler
     assert "picks.appendChild(dynamicChip" not in html
     assert "dynamicChip" not in html
-    assert "entry.appendChild(dynamicRemoveButton(selected[p]));" in html
+    assert "entry.appendChild(dynamicRemoveButton(selected[p], histogramIndex));" in html
     assert 'remove.className = "dynamic-remove"' in html
     assert ".dynamic-legend .dynamic-remove { margin-left: auto; }" in html
     assert ".histogram-card:not(.is-expanded) .dynamic-remove" not in html
@@ -1459,6 +1460,7 @@ def test_view_file_stores_shown_or_hidden_not_property_values(tmp_path: Path):
         "properties": {"requirement": "hidden", "component": "shown"},
         "favourites": [],
         "histogramProperties": [],
+        "customHistograms": [[]],
     }
     text = target.read_text(encoding="utf-8")
     assert "REQ-15" not in text
@@ -1468,6 +1470,7 @@ def test_view_file_stores_shown_or_hidden_not_property_values(tmp_path: Path):
         "properties": {},
         "favourites": [],
         "histogramProperties": [],
+        "customHistograms": [[]],
     }
 
     httpd = start_helper("127.0.0.1", 0, target)
@@ -1519,6 +1522,7 @@ def test_classname_list_follows_the_selected_run():
         "properties": {"requirement": "hidden", "measured": "shown"},
         "favourites": [],
         "histogramProperties": [],
+        "customHistograms": [[]],
     }
 
 
@@ -1560,6 +1564,7 @@ def test_favourite_stars_merge_into_the_saved_view(tmp_path: Path):
         "properties": {"requirement": "shown"},
         "favourites": ["plain-folder"],
         "histogramProperties": [],
+        "customHistograms": [[]],
     }
 
 
@@ -1978,3 +1983,63 @@ def test_following_testcases_belong_to_the_coldstart_iteration():
     row = groups[0]["rows"][0]
     assert row["passed"] == 1
     assert row["other"] == 1
+
+
+def test_old_single_histogram_view_loads_as_one_custom_histogram(tmp_path: Path):
+    from pytest_junit_viewer.view_store import load_view
+
+    target = tmp_path / "view.json"
+    target.write_text(
+        json.dumps(
+            {
+                "properties": {"measured": "shown"},
+                "favourites": ["2026-01-12"],
+                "histogramProperties": ["measured", "target"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    loaded = load_view(target)
+    assert loaded["histogramProperties"] == ["measured", "target"]
+    assert loaded["customHistograms"] == [["measured", "target"]]
+    assert loaded["properties"]["measured"] == "shown"
+    assert loaded["favourites"] == ["2026-01-12"]
+    cleaned = _run_page_script(
+        "normalizeView",
+        {"view": {"histogramProperties": ["measured", "target"]}},
+    )
+    assert cleaned["customHistograms"] == [["measured", "target"]]
+
+
+def test_two_custom_histograms_save_without_clobbering_the_view(tmp_path: Path):
+    from pytest_junit_viewer.view_store import load_view, save_view
+
+    target = tmp_path / "view.json"
+    save_view(
+        {
+            "properties": {"measured": "shown", "target": "hidden"},
+            "favourites": ["2026-01-12"],
+        },
+        target,
+    )
+    saved = save_view(
+        {"customHistograms": [["measured", "target"], ["odf_seconds"]]},
+        target,
+    )
+    assert saved["customHistograms"] == [["measured", "target"], ["odf_seconds"]]
+    assert saved["histogramProperties"] == ["measured", "target"]
+    assert saved["properties"]["measured"] == "shown"
+    assert saved["properties"]["target"] == "hidden"
+    assert saved["favourites"] == ["2026-01-12"]
+    kept = save_view({"properties": {"min": "shown"}}, target)
+    assert kept["customHistograms"] == [["measured", "target"], ["odf_seconds"]]
+    assert kept["favourites"] == ["2026-01-12"]
+    assert load_view(target)["customHistograms"] == [["measured", "target"], ["odf_seconds"]]
+    cleaned = _run_page_script(
+        "normalizeView",
+        {"view": {"customHistograms": [["measured", "target"], ["odf_seconds", "odf_seconds"]]}},
+    )
+    assert cleaned["customHistograms"] == [["measured", "target"], ["odf_seconds"]]
+    html = render_page()
+    assert "customHistograms" in html
+    assert "Add histogram" in html

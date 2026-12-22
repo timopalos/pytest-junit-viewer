@@ -1,5 +1,23 @@
 # Changes
 
+## 0.2.67
+
+Several custom histograms can be saved.
+
+- Each custom histogram has its own property selection and its own +. Adding a property to one histogram does not change the others.
+- Add histogram creates another custom histogram. Popup, collapse, removal ×, and Across runs / This run stay the same for each one.
+- The saved view file stores the set in `customHistograms`, a list of property lists. `histogramProperties` stays as the first histogram so an older single list still loads as one custom histogram.
+- Saves merge and do not clobber shown properties or favourites.
+
+### Regression
+
+- The page kept one shared `histogramProperties` list, so a second custom histogram could not keep its own selection, and the saved file could not restore a set of histograms.
+
+### Verification
+
+- `python -m pytest`: 56 passed.
+- An old view file with `histogramProperties` `measured` and `target` loaded as one custom histogram. Saving two histograms, `measured` and `target`, kept shown properties and favourites. In the browser, the first histogram showed `measured` and the second showed `target`, and the saved file stored both lists.
+
 ## 0.2.66
 
 Testcases after an iteration property count as that iteration.

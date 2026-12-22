@@ -25,7 +25,7 @@ def view_path(home: Path | None = None) -> Path:
 
 
 def empty_view() -> dict[str, object]:
-    return {"properties": {}, "favourites": [], "histogramProperties": []}
+    return {"properties": {}, "favourites": [], "histogramProperties": [], "customHistograms": [[]]}
 
 
 def normalize_names(payload: object) -> list[str]:
@@ -44,6 +44,23 @@ def normalize_names(payload: object) -> list[str]:
     return names
 
 
+def normalize_histograms(payload: object) -> list[list[str]]:
+    """Load the saved custom histograms.
+
+    A newer file stores ``customHistograms`` as a list of property lists.
+    An older file with only ``histogramProperties`` becomes one histogram.
+    """
+    source = payload if isinstance(payload, dict) else {}
+    raw = source.get("customHistograms")
+    histograms: list[list[str]] = []
+    if isinstance(raw, list) and raw:
+        for item in raw:
+            histograms.append(normalize_names(item))
+    if not histograms:
+        histograms = [normalize_names(source.get("histogramProperties"))]
+    return histograms
+
+
 def normalize_view(payload: object) -> dict[str, object]:
     """Keep shown/hidden flags, favourite run ids, and custom histogram properties."""
     properties: dict[str, str] = {}
@@ -56,8 +73,13 @@ def normalize_view(payload: object) -> dict[str, object]:
         if visibility in VISIBILITY:
             properties[name] = visibility
     favourites = normalize_names(payload.get("favourites") if isinstance(payload, dict) else None)
-    histogram = normalize_names(payload.get("histogramProperties") if isinstance(payload, dict) else None)
-    return {"properties": properties, "favourites": favourites, "histogramProperties": histogram}
+    histograms = normalize_histograms(payload)
+    return {
+        "properties": properties,
+        "favourites": favourites,
+        "histogramProperties": list(histograms[0]),
+        "customHistograms": histograms,
+    }
 
 
 def load_view(path: Path | None = None) -> dict[str, object]:
@@ -88,12 +110,20 @@ def save_view(payload: object, path: Path | None = None) -> dict[str, object]:
     favourites = list(existing["favourites"])
     if isinstance(payload, dict) and "favourites" in payload:
         favourites = list(incoming["favourites"])
-    histogram = list(existing["histogramProperties"])
-    if isinstance(payload, dict) and "histogramProperties" in payload:
-        histogram = list(incoming["histogramProperties"])
+    histograms = [list(item) for item in existing["customHistograms"]]
+    if isinstance(payload, dict) and "customHistograms" in payload:
+        histograms = [list(item) for item in incoming["customHistograms"]]
+    elif isinstance(payload, dict) and "histogramProperties" in payload:
+        rest = histograms[1:] if len(histograms) > 1 else []
+        histograms = [list(incoming["histogramProperties"])] + rest
     return _write_view(
         target,
-        {"properties": merged, "favourites": favourites, "histogramProperties": histogram},
+        {
+            "properties": merged,
+            "favourites": favourites,
+            "histogramProperties": list(histograms[0]) if histograms else [],
+            "customHistograms": histograms or [[]],
+        },
     )
 
 
@@ -119,6 +149,7 @@ def merge_defaults(defaults: dict[str, str], path: Path | None = None) -> dict[s
         "properties": merged,
         "favourites": list(existing["favourites"]),
         "histogramProperties": list(existing["histogramProperties"]),
+        "customHistograms": [list(item) for item in existing["customHistograms"]],
     }
     if not changed:
         return kept
@@ -130,6 +161,7 @@ def _write_view(target: Path, view: dict[str, object]) -> dict[str, object]:
         "properties": dict(view.get("properties") or {}),
         "favourites": list(view.get("favourites") or []),
         "histogramProperties": list(view.get("histogramProperties") or []),
+        "customHistograms": [list(item) for item in (view.get("customHistograms") or [[]])],
     }
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(cleaned, indent=2) + "\n", encoding="utf-8")

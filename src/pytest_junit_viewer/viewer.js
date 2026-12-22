@@ -1818,10 +1818,17 @@
         if (source[key] === "shown" || source[key] === "hidden") properties[key] = source[key];
       }
     }
+    var histograms = [];
+    var raw = payload && payload.customHistograms;
+    if (raw && raw.length) {
+      for (var h = 0; h < raw.length; h++) histograms.push(normalizeNames(raw[h]));
+    }
+    if (!histograms.length) histograms = [normalizeNames(payload && payload.histogramProperties)];
     return {
       properties: properties,
       favourites: normalizeNames(payload && payload.favourites),
-      histogramProperties: normalizeNames(payload && payload.histogramProperties)
+      histogramProperties: histograms[0].slice(),
+      customHistograms: histograms
     };
   }
 
@@ -1906,8 +1913,8 @@
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {}, syslogStart: null, syslogEnd: null, syslogPending: null, folderLookup: "", pendingRunFolder: "" };
-  var view = { properties: {}, favourites: [], histogramProperties: [] };
+  var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], customHistograms: [[]], dynamicHistogramIndex: 0, histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {}, syslogStart: null, syslogEnd: null, syslogPending: null, folderLookup: "", pendingRunFolder: "" };
+  var view = { properties: {}, favourites: [], histogramProperties: [], customHistograms: [[]] };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
 
@@ -2255,9 +2262,10 @@
       if (xhr.status === 200) {
         try {
           view = normalizeView(JSON.parse(xhr.responseText));
+          state.customHistograms = view.customHistograms.map(function (item) { return item.slice(); });
           state.dynamicProperties = view.histogramProperties.slice();
         } catch (err) {
-          view = { properties: {}, favourites: [], histogramProperties: [] };
+          view = { properties: {}, favourites: [], histogramProperties: [], customHistograms: [[]] };
         }
       }
       done();
@@ -3218,9 +3226,9 @@
     });
   }
 
-  function seriesColor(name) {
+  function seriesColor(name, selected) {
     var index = 0;
-    var selected = state.dynamicProperties || [];
+    selected = selected || state.dynamicProperties || [];
     for (var i = 0; i < selected.length; i++) {
       if (!propertyShown(view, selected[i])) continue;
       if (selected[i] === name) return OVERLAY_COLORS[index % OVERLAY_COLORS.length];
@@ -3229,9 +3237,27 @@
     return OVERLAY_COLORS[0];
   }
 
-  function renderDynamicHistogram(host, series) {
+  function renderDynamicHistograms(host, series) {
     if (!host) return;
     host.innerHTML = "";
+    var histograms = state.customHistograms && state.customHistograms.length ? state.customHistograms : [[]];
+    for (var i = 0; i < histograms.length; i++) renderDynamicHistogram(host, series, i);
+    var addHistogram = document.createElement("button");
+    addHistogram.type = "button";
+    addHistogram.className = "dynamic-add-histogram";
+    addHistogram.textContent = "Add histogram";
+    addHistogram.addEventListener("click", function () {
+      state.customHistograms.push([]);
+      view.customHistograms = state.customHistograms.map(function (item) { return item.slice(); });
+      view.histogramProperties = (state.customHistograms[0] || []).slice();
+      saveView();
+      render();
+    });
+    host.appendChild(addHistogram);
+  }
+
+  function renderDynamicHistogram(host, series, histogramIndex) {
+    if (!host) return;
     var block = document.createElement("div");
     block.className = "panel dynamic-histogram histogram-card";
     var scope = host.id === "dynamic-run" ? "run" : "across";
@@ -3241,9 +3267,9 @@
     add.type = "button";
     add.className = "dynamic-add";
     setToolIcon(add, "Add", TOOL_ICONS.plus);
-    add.addEventListener("click", openDynamicPopup);
+    add.addEventListener("click", function () { openDynamicPopup(histogramIndex); });
     picks.appendChild(add);
-    var selected = state.dynamicProperties || [];
+    var selected = (state.customHistograms && state.customHistograms[histogramIndex]) || [];
     block.appendChild(picks);
     var plotted = [];
     var byName = {};
@@ -3252,7 +3278,7 @@
       if (!propertyShown(view, selected[n])) continue;
       var item = byName[selected[n]];
       if (!item || !item.values.length) continue;
-      plotted.push({ name: item.name, values: item.values, color: seriesColor(item.name) });
+      plotted.push({ name: item.name, values: item.values, color: seriesColor(item.name, selected) });
     }
     if (selected.length) {
       var legend = document.createElement("ul");
@@ -3269,7 +3295,7 @@
         } else {
           entry.appendChild(document.createTextNode(selected[p]));
         }
-        entry.appendChild(dynamicRemoveButton(selected[p]));
+        entry.appendChild(dynamicRemoveButton(selected[p], histogramIndex));
         legend.appendChild(entry);
       }
       block.appendChild(legend);
@@ -3283,40 +3309,48 @@
       var svg = chart.querySelector("svg");
       if (svg) {
         attachHistogramPointer(svg);
-        attachQuickQuery(svg, scope + ":dynamic", plotted[0].name);
+        attachQuickQuery(svg, scope + ":dynamic:" + histogramIndex, plotted[0].name);
       }
-      addHistogramTools(block, chart, scope + ":dynamic", plotted[0].name);
+      addHistogramTools(block, chart, scope + ":dynamic:" + histogramIndex, plotted[0].name);
       block.appendChild(chart);
     }
-    bindHistogramCard(block, block.querySelector(".chart"), scope + ":dynamic");
+    bindHistogramCard(block, block.querySelector(".chart"), scope + ":dynamic:" + histogramIndex);
     host.appendChild(block);
   }
 
-  function dynamicRemoveButton(name) {
+  function saveCustomHistograms() {
+    view.customHistograms = state.customHistograms.map(function (item) { return item.slice(); });
+    view.histogramProperties = (state.customHistograms[0] || []).slice();
+    state.dynamicProperties = view.histogramProperties.slice();
+    saveView();
+  }
+
+  function dynamicRemoveButton(name, histogramIndex) {
     var remove = document.createElement("button");
     remove.type = "button";
     remove.className = "dynamic-remove";
     setToolIcon(remove, "Remove " + name, TOOL_ICONS.times);
     remove.addEventListener("click", function () {
       var next = [];
-      var selected = state.dynamicProperties || [];
+      var selected = (state.customHistograms && state.customHistograms[histogramIndex]) || [];
       for (var i = 0; i < selected.length; i++) if (selected[i] !== name) next.push(selected[i]);
-      state.dynamicProperties = next;
-      view.histogramProperties = next;
-      saveView();
+      state.customHistograms[histogramIndex] = next;
+      saveCustomHistograms();
       render();
     });
     return remove;
   }
 
-  function openDynamicPopup() {
+  function openDynamicPopup(histogramIndex) {
+    state.dynamicHistogramIndex = histogramIndex || 0;
     var popup = byId("dynamic-popup");
     var list = byId("dynamic-choices");
     if (!popup || !list) return;
     list.innerHTML = "";
     var sel = typeSelection();
     var names = propertyNames(data.runs || [], sel && sel.kind, sel && sel.value);
-    var choices = overlayChoices(names, view, state.dynamicProperties);
+    var selected = (state.customHistograms && state.customHistograms[state.dynamicHistogramIndex]) || [];
+    var choices = overlayChoices(names, view, selected);
     if (!choices.length) {
       list.textContent = "No other shown properties. Show a property first, then add it here.";
     }
@@ -3326,11 +3360,12 @@
       button.className = "run-row";
       button.textContent = choices[i];
       button.addEventListener("click", function () {
-        state.dynamicProperties.push(this.textContent);
-        view.histogramProperties = state.dynamicProperties.slice();
-        saveView();
+        var index = state.dynamicHistogramIndex || 0;
+        if (!state.customHistograms[index]) state.customHistograms[index] = [];
+        state.customHistograms[index].push(this.textContent);
+        saveCustomHistograms();
         render();
-        openDynamicPopup();
+        openDynamicPopup(index);
       });
       list.appendChild(button);
     }
@@ -3367,11 +3402,11 @@
     byId("trend-caption").textContent = "Histograms of numeric properties for " + typeLabel + ". Each x-axis runs from the smallest to the largest value in that histogram, including every run with this classname.";
     renderStats(trendPoints);
     var across = numericSeries(runs, sel && sel.kind, sel && sel.value);
-    renderDynamicHistogram(byId("dynamic-trend"), across);
+    renderDynamicHistograms(byId("dynamic-trend"), across);
     drawHistograms(byId("trend"), across, "across");
     renderPropertyChanges(runs, sel && sel.kind, sel && sel.value);
     var current = numericSeries([run], sel && sel.kind, sel && sel.value);
-    renderDynamicHistogram(byId("dynamic-run"), current);
+    renderDynamicHistograms(byId("dynamic-run"), current);
     drawHistograms(byId("run-charts"), current, "run");
     renderTests(run);
   }
