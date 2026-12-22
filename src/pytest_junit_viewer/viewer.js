@@ -2823,7 +2823,6 @@
     add.addEventListener("click", openDynamicPopup);
     picks.appendChild(add);
     var selected = state.dynamicProperties || [];
-    for (var i = 0; i < selected.length; i++) picks.appendChild(dynamicChip(selected[i]));
     block.appendChild(picks);
     var plotted = [];
     var byName = {};
@@ -2834,17 +2833,27 @@
       if (!item || !item.values.length) continue;
       plotted.push({ name: item.name, values: item.values, color: seriesColor(item.name) });
     }
-    if (plotted.length) {
+    if (selected.length) {
       var legend = document.createElement("ul");
       legend.className = "dynamic-legend";
-      for (var p = 0; p < plotted.length; p++) {
+      for (var p = 0; p < selected.length; p++) {
         var entry = document.createElement("li");
-        var swatch = document.createElement("span");
-        swatch.style.background = plotted[p].color;
-        entry.appendChild(swatch);
-        entry.appendChild(document.createTextNode(plotted[p].name + "  " + histogramMetricsText(plotted[p].values)));
+        var plottedItem = null;
+        for (var q = 0; q < plotted.length; q++) if (plotted[q].name === selected[p]) plottedItem = plotted[q];
+        if (plottedItem) {
+          var swatch = document.createElement("span");
+          swatch.style.background = plottedItem.color;
+          entry.appendChild(swatch);
+          entry.appendChild(document.createTextNode(plottedItem.name + "  " + histogramMetricsText(plottedItem.values)));
+        } else {
+          entry.appendChild(document.createTextNode(selected[p]));
+        }
+        entry.appendChild(dynamicRemoveButton(selected[p]));
         legend.appendChild(entry);
       }
+      block.appendChild(legend);
+    }
+    if (plotted.length) {
       var chart = document.createElement("div");
       chart.className = "chart";
       var overlayValues = [];
@@ -2855,7 +2864,6 @@
         attachHistogramPointer(svg);
         attachQuickQuery(svg, scope + ":dynamic", plotted[0].name);
       }
-      block.appendChild(legend);
       addHistogramTools(block, chart, scope + ":dynamic", plotted[0].name);
       block.appendChild(chart);
     }
@@ -2863,12 +2871,10 @@
     host.appendChild(block);
   }
 
-  function dynamicChip(name) {
-    var chip = document.createElement("span");
-    chip.className = "dynamic-chip";
-    chip.appendChild(document.createTextNode(name));
+  function dynamicRemoveButton(name) {
     var remove = document.createElement("button");
     remove.type = "button";
+    remove.className = "dynamic-remove";
     setToolIcon(remove, "Remove " + name, TOOL_ICONS.times);
     remove.addEventListener("click", function () {
       var next = [];
@@ -2877,8 +2883,7 @@
       state.dynamicProperties = next;
       render();
     });
-    chip.appendChild(remove);
-    return chip;
+    return remove;
   }
 
   function openDynamicPopup() {

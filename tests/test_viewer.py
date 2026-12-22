@@ -630,6 +630,12 @@ def test_dynamic_histogram_shares_shown_properties_on_one_axis():
     assert "closeDynamicPopup()" not in add_handler
     assert "render();" in add_handler
     assert "openDynamicPopup();" in add_handler
+    assert "picks.appendChild(dynamicChip" not in html
+    assert "dynamicChip" not in html
+    assert "entry.appendChild(dynamicRemoveButton(selected[p]));" in html
+    assert 'remove.className = "dynamic-remove"' in html
+    assert ".dynamic-legend .dynamic-remove { margin-left: auto; }" in html
+    assert ".histogram-card:not(.is-expanded) .dynamic-remove" not in html
 
 
 def test_histogram_tabs_default_to_across_runs_and_switch():

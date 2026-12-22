@@ -263,8 +263,7 @@ pre {
   margin: 0 0 8px;
 }
 .histogram-tools .quick-query, .histogram-tools .y-scale, .histogram-tools .zoom-tool { margin: 0; }
-.histogram-card:not(.is-expanded) .histogram-tools,
-.histogram-card:not(.is-expanded) .dynamic-chip button { display: none; }
+.histogram-card:not(.is-expanded) .histogram-tools { display: none; }
 button.tool-icon, label.button.tool-icon {
   width: 52px;
   height: 41.19px;
@@ -310,26 +309,21 @@ button.zoom-tool.is-active { border-color: var(--measured); }
 .point { fill: var(--measured); }
 .bar { fill: var(--measured); }
 .dynamic-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
-.dynamic-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--card);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 4px 4px 4px 10px;
-}
-.dynamic-chip button { padding: 2px 8px; }
 .dynamic-legend {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  flex-direction: column;
+  gap: 6px;
   list-style: none;
   padding: 0;
   margin: 0 0 8px;
   color: var(--text);
 }
+.dynamic-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dynamic-legend .dynamic-remove { margin-left: auto; }
 .dynamic-legend span {
   display: inline-block;
   width: 12px;

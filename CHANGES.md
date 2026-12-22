@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.43
+
+Added properties are listed on their metrics lines, not beside +.
+
+- The + button stays on the custom histogram. Property names no longer sit next to it.
+- Each added property's metrics line ends with that property's ×. A click on × removes only that property and does not toggle the card.
+- + stays visible while the custom histogram is collapsed. The other tools stay hidden until the card is expanded. The same selection applies to Across runs and This run.
+
+### Regression
+
+- The removal × used to sit beside +, next to the property name. That row is now only the + button.
+
+### Verification
+
+- `python -m pytest`: 37 passed. In the browser with the sample evidence, Across runs and This run showed no property names beside +, both collapsed and expanded. Each metrics line ended with that property's ×. Clicking × removed only that series and left the card collapsed or expanded. + stayed visible on a collapsed custom histogram, and the other tools stayed hidden until the card was expanded.
+
 ## 0.2.42
 
 A collapsed custom histogram still shows +.
