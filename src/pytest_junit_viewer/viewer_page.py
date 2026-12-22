@@ -99,7 +99,7 @@ def render_page() -> str:
 </div>
 </div>
 </section>
-<h2>Tests</h2>
+<h2 id="tests-heading">Tests</h2>
 <div class="filters">
 <button type="button" data-filter="all" class="is-active">All</button>
 <button type="button" data-filter="passed">Passed</button>

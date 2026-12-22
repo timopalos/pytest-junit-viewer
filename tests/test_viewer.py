@@ -538,6 +538,20 @@ def test_run_popup_groups_newest_day_first_and_strips_timestamp():
     assert "<select id=\"run\">" not in html
 
 
+def test_failed_error_and_skipped_cards_jump_to_the_matching_filter():
+    assert _run_page_script("summaryCardFilter", {"label": "Failed"}) == "failed"
+    assert _run_page_script("summaryCardFilter", {"label": "Errors"}) == "error"
+    assert _run_page_script("summaryCardFilter", {"label": "Skipped"}) == "skipped"
+    assert _run_page_script("summaryCardFilter", {"label": "Passed"}) == ""
+    assert _run_page_script("summaryCardFilter", {"label": "Total"}) == ""
+    assert _run_page_script("summaryCardFilter", {"label": "Duration"}) == ""
+    html = render_page()
+    assert 'id="tests-heading"' in html
+    assert "jumpToTestsFilter" in html
+    assert 'card.setAttribute("data-summary-filter", filter)' in html
+    assert "button.stat" in html
+
+
 def test_property_query_combines_with_status_and_test_numbers():
     name = "test_reboot_sequence[pcbu63-s1-mgmt-run-01]"
     props = [
@@ -1468,6 +1482,7 @@ else if (process.argv[2] === "benchValue") result = context.JUnitViewer.benchVal
 else if (process.argv[2] === "parseTestSelection") result = context.JUnitViewer.parseTestSelection(payload.text);
 else if (process.argv[2] === "testVisible") result = context.JUnitViewer.testVisible(payload.name, payload.status, payload.statusFilter, payload.selection, payload.properties, payload.query);
 else if (process.argv[2] === "statusFilterCounts") result = context.JUnitViewer.statusFilterCounts(payload.tests, payload.selection, payload.query);
+else if (process.argv[2] === "summaryCardFilter") result = context.JUnitViewer.summaryCardFilter(payload.label);
 else if (process.argv[2] === "propertySuggestions") result = context.JUnitViewer.propertySuggestions(payload.names, payload.query, payload.caret);
 else if (process.argv[2] === "acceptPropertySuggestion") result = context.JUnitViewer.acceptPropertySuggestion(payload.query, payload.caret, payload.name);
 else if (process.argv[2] === "propertyDisplayText") result = context.JUnitViewer.propertyDisplayText(payload.value);

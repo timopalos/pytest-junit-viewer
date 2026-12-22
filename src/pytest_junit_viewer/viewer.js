@@ -1212,6 +1212,13 @@
     return propertyQueryMatches(parsed, properties);
   }
 
+  function summaryCardFilter(label) {
+    if (label === "Failed") return "failed";
+    if (label === "Errors") return "error";
+    if (label === "Skipped") return "skipped";
+    return "";
+  }
+
   function statusFilterCounts(tests, selectionText, queryText) {
     var counts = { all: 0, passed: 0, failed: 0, error: 0, skipped: 0 };
     var list = tests || [];
@@ -1743,6 +1750,7 @@
     parseTestSelection: parseTestSelection,
     testVisible: testVisible,
     statusFilterCounts: statusFilterCounts,
+    summaryCardFilter: summaryCardFilter,
     parsePropertyQuery: parsePropertyQuery,
     propertySuggestions: propertySuggestions,
     acceptPropertySuggestion: acceptPropertySuggestion,
@@ -1816,16 +1824,26 @@
     paintStaticToolIcons();
   });
 
+  function selectStatusFilter(status) {
+    state.status = status || "all";
+    var all = document.querySelectorAll("[data-filter]");
+    for (var j = 0; j < all.length; j++) {
+      if (all[j].getAttribute("data-filter") === state.status) all[j].classList.add("is-active");
+      else all[j].classList.remove("is-active");
+    }
+    applyFilter();
+  }
+
+  function jumpToTestsFilter(status) {
+    selectStatusFilter(status);
+    var heading = byId("tests-heading");
+    if (heading && heading.scrollIntoView) heading.scrollIntoView();
+  }
+
   var filterButtons = document.querySelectorAll("[data-filter]");
   for (var b = 0; b < filterButtons.length; b++) {
     on(filterButtons[b], "click", function () {
-      state.status = this.getAttribute("data-filter");
-      var all = document.querySelectorAll("[data-filter]");
-      for (var j = 0; j < all.length; j++) {
-        if (all[j].getAttribute("data-filter") === state.status) all[j].classList.add("is-active");
-        else all[j].classList.remove("is-active");
-      }
-      applyFilter();
+      selectStatusFilter(this.getAttribute("data-filter"));
     });
   }
 
@@ -2317,7 +2335,27 @@
     host.innerHTML = "";
     var summary = run.summary || {};
     var items = [["Passed", summary.passed], ["Failed", summary.failed], ["Errors", summary.errors], ["Skipped", summary.skipped], ["Total", summary.total], ["Duration", summary.duration]];
-    for (var i = 0; i < items.length; i++) host.appendChild(statChip(items[i][0], String(items[i][1])));
+    for (var i = 0; i < items.length; i++) {
+      var filter = summaryCardFilter(items[i][0]);
+      if (!filter) {
+        host.appendChild(statChip(items[i][0], String(items[i][1])));
+        continue;
+      }
+      var card = document.createElement("button");
+      card.type = "button";
+      card.className = "stat";
+      card.setAttribute("data-summary-filter", filter);
+      var span = document.createElement("span");
+      span.textContent = items[i][0];
+      var strong = document.createElement("strong");
+      strong.textContent = String(items[i][1]);
+      card.appendChild(span);
+      card.appendChild(strong);
+      card.addEventListener("click", function () {
+        jumpToTestsFilter(this.getAttribute("data-summary-filter"));
+      });
+      host.appendChild(card);
+    }
     if (run.errors && run.errors.length) {
       var note = document.createElement("p");
       note.className = "banner";

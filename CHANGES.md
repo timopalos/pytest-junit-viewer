@@ -1,5 +1,21 @@
 # Changes
 
+## 0.2.48
+
+Failed, Errors, and Skipped summary cards jump to the matching tests filter.
+
+- A click on Failed, Errors, or Skipped selects that filter and scrolls to the tests section.
+- Passed, Total, and Duration stay as they are.
+- The test-number filter and the property query still combine with the selected status. The status button counts stay in sync.
+
+### Regression
+
+- Those summary cards used to be display only, so reaching the matching tests meant scrolling to the status buttons by hand.
+
+### Verification
+
+- `python -m pytest`: 40 passed. In the browser with the sample evidence, Failed jumped to tests and selected Failed 1, showing `test_voltage`. Errors jumped to tests and selected Errors 1, showing `test_setup`. On `2026-01-10`, Skipped jumped to tests and selected Skipped 1, showing `test_warmup`. A property query still combined with the selected filter, and the status counts stayed in sync.
+
 ## 0.2.47
 
 The runs popup shows each run's passed and non-passed test counts.

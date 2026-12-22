@@ -96,6 +96,11 @@ p { margin: 0 0 8px; }
   font-size: 22px;
   margin-top: 2px;
 }
+button.stat {
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
 .filters, .controls {
   display: flex;
   flex-wrap: wrap;
