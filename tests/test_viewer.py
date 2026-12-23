@@ -1699,6 +1699,7 @@ else if (process.argv[2] === "bootOverlay") result = context.JUnitViewer.bootOve
 else if (process.argv[2] === "customIpmiPlot") result = context.JUnitViewer.customIpmiPlot(payload.series, payload.name);
 else if (process.argv[2] === "suiteCompareValues") result = context.JUnitViewer.suiteCompareValues(payload.runs, payload.name);
 else if (process.argv[2] === "runsForCompare") result = context.JUnitViewer.runsForCompare(payload.runs, payload.name, payload.values);
+else if (process.argv[2] === "runsForDateCompare") result = context.JUnitViewer.runsForDateCompare(payload.runs, payload.cutoff, payload.side);
 else if (process.argv[2] === "histogramHeight") result = context.JUnitViewer.histogramHeight(payload.compareOn);
 else if (process.argv[2] === "overlayChoices") result = context.JUnitViewer.overlayChoices(payload.names, payload.view, payload.selected);
 else if (process.argv[2] === "histogramStats") result = context.JUnitViewer.histogramStats(payload.values);
@@ -2204,3 +2205,44 @@ def test_histogram_compare_splits_runs_by_suite_serial_number():
     assert _run_page_script("histogramHeight", {"compareOn": True}) == 150
     html = render_page()
     assert 'id="compare-histograms"' in html
+
+
+def test_histogram_compare_splits_runs_by_cutoff_date():
+    def report(stamp, measured):
+        return (
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            f'<testsuite name="pytest" tests="1" timestamp="{stamp}" hostname="bench">\n'
+            '  <testcase classname="bench" name="test_one" time="0.01">\n'
+            "    <properties>\n"
+            f'      <property name="measured" value="{measured}"/>\n'
+            "    </properties>\n"
+            "  </testcase>\n"
+            "</testsuite>\n"
+        )
+
+    model = _run_page_script(
+        "buildModel",
+        {
+            "files": [
+                {"path": "evidence/run-before/junit.xml", "text": report("2026-12-21T11:00:00", "10")},
+                {"path": "evidence/run-on/junit.xml", "text": report("2026-12-22T08:00:00", "20")},
+                {"path": "evidence/run-after/junit.xml", "text": report("2026-12-23T18:30:00", "30")},
+            ]
+        },
+    )
+    group_a = _run_page_script(
+        "runsForDateCompare",
+        {"runs": model["runs"], "cutoff": "2026-12-22", "side": "A"},
+    )
+    group_b = _run_page_script(
+        "runsForDateCompare",
+        {"runs": model["runs"], "cutoff": "2026-12-22", "side": "B"},
+    )
+    assert [run["label"] for run in group_a] == ["run-before"]
+    assert [run["label"] for run in group_b] == ["run-on", "run-after"]
+    series_a = _run_page_script("numericSeries", {"runs": group_a, "kind": "classname", "value": "bench"})
+    series_b = _run_page_script("numericSeries", {"runs": group_b, "kind": "classname", "value": "bench"})
+    assert next(item["values"] for item in series_a if item["name"] == "measured") == [10]
+    assert next(item["values"] for item in series_b if item["name"] == "measured") == [20, 30]
+    html = render_page()
+    assert 'id="compare-cutoff"' in html

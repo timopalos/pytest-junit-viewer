@@ -1,5 +1,24 @@
 # Changes
 
+## 0.2.75
+
+Histograms can compare runs by a cutoff date.
+
+- Compare still offers suite-property comparison.
+- Compare by Date lets the user select a cutoff date between A and B.
+- Each run is split by its timestamp. Runs before the cutoff date go to A. Runs on the cutoff date and after go to B.
+- The same stacked half-height A and B histograms apply.
+- Comparison off restores the single full-height histogram.
+
+### Regression
+
+- None found after the build. Suite-property comparison still split `SN-A` and `SN-B`, and comparison off still drew one full-height histogram.
+
+### Verification
+
+- `python -m pytest`: 60 passed.
+- Runs on 2026-12-21, 2026-12-22, and 2026-12-23 with cutoff 2026-12-22 put `run-before` in A and `run-on` plus `run-after` in B. The `measured` histogram showed A count 1 value 10 above B count 2 values 20 and 30, each chart at half height. Comparison off restored one chart at viewBox height 300.
+
 ## 0.2.74
 
 Histograms can compare two groups of runs by a suite property.

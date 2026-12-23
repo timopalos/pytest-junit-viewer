@@ -73,8 +73,15 @@ def render_page() -> str:
 <strong>Compare</strong>
 <button type="button" id="compare-close">Close</button>
 </div>
+<label>Compare by <select id="compare-mode"><option value="property">Suite property</option><option value="date">Date</option></select></label>
+<div id="compare-property-panel">
 <label>Suite property <select id="compare-property"></select></label>
 <div id="compare-values"></div>
+</div>
+<div id="compare-date-panel" hidden>
+<label>Cutoff date <input type="date" id="compare-cutoff"></label>
+<p class="sub">Runs before the cutoff date go to A. Runs on the cutoff date and after go to B.</p>
+</div>
 <button type="button" id="compare-off">Comparison off</button>
 </div>
 </div>

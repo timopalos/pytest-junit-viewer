@@ -1002,6 +1002,25 @@
     return kept;
   }
 
+  function runDateKey(run) {
+    var match = /^(\d{4}-\d{2}-\d{2})/.exec(String((run && run.timestamp) || ""));
+    return match ? match[1] : "";
+  }
+
+  function runsForDateCompare(runs, cutoff, side) {
+    var kept = [];
+    var list = runs || [];
+    var cut = String(cutoff || "");
+    if (!cut) return kept;
+    for (var i = 0; i < list.length; i++) {
+      var day = runDateKey(list[i]);
+      if (!day) continue;
+      if (side === "A" && day < cut) kept.push(list[i]);
+      if (side === "B" && day >= cut) kept.push(list[i]);
+    }
+    return kept;
+  }
+
   function histogram(values, title, scale, range, height) {
     var width = 800;
     height = height || 300;
@@ -2002,6 +2021,7 @@
     customIpmiPlot: customIpmiPlot,
     suiteCompareValues: suiteCompareValues,
     runsForCompare: runsForCompare,
+    runsForDateCompare: runsForDateCompare,
     histogramHeight: histogramHeight,
     overlayChoices: overlayChoices,
     normalizeView: normalizeView,
@@ -2011,7 +2031,7 @@
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, compareOn: false, compareProperty: "", compareA: [], compareB: [], dynamicProperties: [], customHistograms: [[]], dynamicHistogramIndex: 0, histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {}, syslogStart: null, syslogEnd: null, syslogPending: null, folderLookup: "", pendingRunFolder: "" };
+  var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, compareOn: false, compareMode: "property", compareProperty: "", compareCutoff: "", compareA: [], compareB: [], dynamicProperties: [], customHistograms: [[]], dynamicHistogramIndex: 0, histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {}, syslogStart: null, syslogEnd: null, syslogPending: null, folderLookup: "", pendingRunFolder: "" };
   var view = { properties: {}, favourites: [], histogramProperties: [], customHistograms: [[]] };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -3704,15 +3724,28 @@
     if (popup) popup.hidden = true;
   }
 
+  function compareActive() {
+    if (!state.compareOn) return false;
+    if (state.compareMode === "date") return !!state.compareCutoff;
+    return !!state.compareProperty;
+  }
+
   function renderComparedHistograms(dynamicHost, shownHost, runs, sel, scope) {
-    if (!state.compareOn || !state.compareProperty) {
+    if (!compareActive()) {
       var series = numericSeries(runs, sel && sel.kind, sel && sel.value);
       renderDynamicHistograms(dynamicHost, series);
       drawHistograms(shownHost, series, scope);
       return;
     }
-    var runsA = runsForCompare(runs, state.compareProperty, state.compareA);
-    var runsB = runsForCompare(runs, state.compareProperty, state.compareB);
+    var runsA;
+    var runsB;
+    if (state.compareMode === "date") {
+      runsA = runsForDateCompare(runs, state.compareCutoff, "A");
+      runsB = runsForDateCompare(runs, state.compareCutoff, "B");
+    } else {
+      runsA = runsForCompare(runs, state.compareProperty, state.compareA);
+      runsB = runsForCompare(runs, state.compareProperty, state.compareB);
+    }
     var seriesA = numericSeries(runsA, sel && sel.kind, sel && sel.value);
     var seriesB = numericSeries(runsB, sel && sel.kind, sel && sel.value);
     renderDynamicHistograms(dynamicHost, seriesA, seriesB);
@@ -3727,6 +3760,14 @@
   }
 
   function paintComparePopup() {
+    var mode = byId("compare-mode");
+    var propertyPanel = byId("compare-property-panel");
+    var datePanel = byId("compare-date-panel");
+    var cutoff = byId("compare-cutoff");
+    if (mode) mode.value = state.compareMode === "date" ? "date" : "property";
+    if (propertyPanel) propertyPanel.hidden = state.compareMode === "date";
+    if (datePanel) datePanel.hidden = state.compareMode !== "date";
+    if (cutoff) cutoff.value = state.compareCutoff || "";
     var select = byId("compare-property");
     var host = byId("compare-values");
     if (!select || !host) return;
@@ -3768,6 +3809,7 @@
       else target.push(value);
       var otherAt = other.indexOf(value);
       if (otherAt >= 0) other.splice(otherAt, 1);
+      state.compareMode = "property";
       state.compareOn = state.compareA.length > 0 || state.compareB.length > 0;
       paintComparePopup();
       render();
@@ -3856,7 +3898,21 @@
     state.compareOn = false;
     state.compareA = [];
     state.compareB = [];
+    state.compareCutoff = "";
     closeComparePopup();
+    render();
+  });
+  on(byId("compare-mode"), "change", function () {
+    state.compareMode = this.value === "date" ? "date" : "property";
+    state.compareOn = state.compareMode === "date" ? !!state.compareCutoff : (state.compareA.length > 0 || state.compareB.length > 0);
+    paintComparePopup();
+    render();
+  });
+  on(byId("compare-cutoff"), "change", function () {
+    state.compareCutoff = this.value || "";
+    state.compareMode = "date";
+    state.compareOn = !!state.compareCutoff;
+    paintComparePopup();
     render();
   });
   on(byId("compare-property"), "change", function () {
