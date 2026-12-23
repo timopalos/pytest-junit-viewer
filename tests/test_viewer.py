@@ -1697,6 +1697,9 @@ else if (process.argv[2] === "nextHistogramZoom") result = context.JUnitViewer.n
 else if (process.argv[2] === "overlayHistogram") result = context.JUnitViewer.overlayHistogram(payload.series, payload.scale);
 else if (process.argv[2] === "bootOverlay") result = context.JUnitViewer.bootOverlay(payload.series);
 else if (process.argv[2] === "customIpmiPlot") result = context.JUnitViewer.customIpmiPlot(payload.series, payload.name);
+else if (process.argv[2] === "suiteCompareValues") result = context.JUnitViewer.suiteCompareValues(payload.runs, payload.name);
+else if (process.argv[2] === "runsForCompare") result = context.JUnitViewer.runsForCompare(payload.runs, payload.name, payload.values);
+else if (process.argv[2] === "histogramHeight") result = context.JUnitViewer.histogramHeight(payload.compareOn);
 else if (process.argv[2] === "overlayChoices") result = context.JUnitViewer.overlayChoices(payload.names, payload.view, payload.selected);
 else if (process.argv[2] === "histogramStats") result = context.JUnitViewer.histogramStats(payload.values);
 else if (process.argv[2] === "barFraction") result = context.JUnitViewer.barFraction(payload.count, payload.peak, payload.logScale);
@@ -2154,3 +2157,50 @@ def test_ipmi_sel_prefixes_are_counted_separately():
     )
     assert first[0]["values"] == [22]
     assert second[0]["values"] == [5]
+
+
+def test_histogram_compare_splits_runs_by_suite_serial_number():
+    def report(serial, measured):
+        return (
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<testsuite name="pytest" tests="1" timestamp="2026-12-22T11:00:00" hostname="bench">\n'
+            "  <properties>\n"
+            f'    <property name="serial_number" value="{serial}"/>\n'
+            "  </properties>\n"
+            '  <testcase classname="bench" name="test_one" time="0.01">\n'
+            "    <properties>\n"
+            f'      <property name="measured" value="{measured}"/>\n'
+            "    </properties>\n"
+            "  </testcase>\n"
+            "</testsuite>\n"
+        )
+
+    model = _run_page_script(
+        "buildModel",
+        {
+            "files": [
+                {"path": "evidence/run-a/junit.xml", "text": report("SN-A", "10")},
+                {"path": "evidence/run-b/junit.xml", "text": report("SN-B", "20")},
+            ]
+        },
+    )
+    values = _run_page_script("suiteCompareValues", {"runs": model["runs"], "name": "serial_number"})
+    assert values == ["SN-A", "SN-B"]
+    group_a = _run_page_script(
+        "runsForCompare",
+        {"runs": model["runs"], "name": "serial_number", "values": ["SN-A"]},
+    )
+    group_b = _run_page_script(
+        "runsForCompare",
+        {"runs": model["runs"], "name": "serial_number", "values": ["SN-B"]},
+    )
+    assert [run["label"] for run in group_a] == ["run-a"]
+    assert [run["label"] for run in group_b] == ["run-b"]
+    series_a = _run_page_script("numericSeries", {"runs": group_a, "kind": "classname", "value": "bench"})
+    series_b = _run_page_script("numericSeries", {"runs": group_b, "kind": "classname", "value": "bench"})
+    assert next(item["values"] for item in series_a if item["name"] == "measured") == [10]
+    assert next(item["values"] for item in series_b if item["name"] == "measured") == [20]
+    assert _run_page_script("histogramHeight", {"compareOn": False}) == 300
+    assert _run_page_script("histogramHeight", {"compareOn": True}) == 150
+    html = render_page()
+    assert 'id="compare-histograms"' in html

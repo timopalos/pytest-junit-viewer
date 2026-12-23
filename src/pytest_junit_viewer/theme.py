@@ -293,6 +293,9 @@ pre {
   overflow: auto;
 }
 .chart { width: 100%; margin: 0 0 12px; }
+.compare-value { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.compare-value button.is-active { font-weight: 700; }
+#compare-property { margin: 8px 0; }
 .chart[hidden] { display: none; }
 .histogram-card { cursor: pointer; }
 .hist-metrics { color: var(--muted); margin: 0 0 8px; }

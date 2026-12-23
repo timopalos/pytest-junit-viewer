@@ -1,5 +1,26 @@
 # Changes
 
+## 0.2.74
+
+Histograms can compare two groups of runs by a suite property.
+
+- Compare lists suite properties found across the loaded runs, such as `serial_number`.
+- After a property is selected, the tool lists that property's distinct values. Each value can be assigned to A or B.
+- A includes only runs whose selected suite property has a value assigned to A. B includes only runs assigned to B.
+- Each histogram draws A above B. Each of those charts is half the height of the single chart used when comparison is off.
+- The split applies to shown-property histograms, custom histograms, and the `ipmi_sel` boot-step histogram, on Across runs and This run.
+- Collapse, metrics, linear/log, quick query, colors, and the legend stay on the card.
+- Comparison off restores the single full-height histogram.
+
+### Regression
+
+- None found after the build. Comparison off still drew one `measured` histogram at viewBox height 300.
+
+### Verification
+
+- `python -m pytest`: 59 passed.
+- Two runs with `serial_number` `SN-A` and `SN-B` were assigned to A and B. The `measured` histogram showed A count 1 value 10 above B count 1 value 20. Each chart used viewBox height 150 and drew at half the previous pixel height. The `ipmi_sel` boot histogram split 22s into A and 5s into B. Comparison off restored one chart at viewBox height 300.
+
 ## 0.2.73
 
 Each ipmi_sel property keeps its own Boot State counts.

@@ -949,9 +949,62 @@
     return kept;
   }
 
-  function histogram(values, title, scale, range) {
+  function histogramHeight(compareOn) {
+    return compareOn ? 150 : 300;
+  }
+
+  function suitePropertyValue(run, name) {
+    var props = (run && run.suiteProperties) || [];
+    for (var i = 0; i < props.length; i++) {
+      if (props[i].name === name) return String(props[i].value);
+    }
+    return "";
+  }
+
+  function suiteCompareNames(runs) {
+    var names = [];
+    var seen = {};
+    var list = runs || [];
+    for (var i = 0; i < list.length; i++) {
+      var props = list[i].suiteProperties || [];
+      for (var p = 0; p < props.length; p++) {
+        var name = props[p].name || "";
+        if (!name || seen[name]) continue;
+        seen[name] = true;
+        names.push(name);
+      }
+    }
+    return names;
+  }
+
+  function suiteCompareValues(runs, name) {
+    var values = [];
+    var seen = {};
+    var list = runs || [];
+    for (var i = 0; i < list.length; i++) {
+      var value = suitePropertyValue(list[i], name);
+      if (!value || seen[value]) continue;
+      seen[value] = true;
+      values.push(value);
+    }
+    return values;
+  }
+
+  function runsForCompare(runs, name, values) {
+    var wanted = {};
+    var chosen = values || [];
+    for (var v = 0; v < chosen.length; v++) wanted[chosen[v]] = true;
+    var kept = [];
+    var list = runs || [];
+    for (var i = 0; i < list.length; i++) {
+      if (wanted[suitePropertyValue(list[i], name)]) kept.push(list[i]);
+    }
+    return kept;
+  }
+
+  function histogram(values, title, scale, range, height) {
     var width = 800;
-    var height = 300;
+    height = height || 300;
     var padL = 48;
     var padR = 16;
     var padT = 36;
@@ -1040,9 +1093,9 @@
     return choices;
   }
 
-  function overlayHistogram(series, scale, range) {
+  function overlayHistogram(series, scale, range, height) {
     var width = 800;
-    var height = 300;
+    height = height || 300;
     var padL = 48;
     var padR = 16;
     var padT = 36;
@@ -1947,6 +2000,9 @@
     overlayHistogram: overlayHistogram,
     bootOverlay: bootOverlay,
     customIpmiPlot: customIpmiPlot,
+    suiteCompareValues: suiteCompareValues,
+    runsForCompare: runsForCompare,
+    histogramHeight: histogramHeight,
     overlayChoices: overlayChoices,
     normalizeView: normalizeView,
     rebuildRunXml: rebuildRunXml
@@ -1955,7 +2011,7 @@
   if (typeof document === "undefined" || !document.getElementById || !document.getElementById("folder")) return;
 
   var data = { runs: [] };
-  var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, dynamicProperties: [], customHistograms: [[]], dynamicHistogramIndex: 0, histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {}, syslogStart: null, syslogEnd: null, syslogPending: null, folderLookup: "", pendingRunFolder: "" };
+  var state = { status: "all", testNumbers: "", propertyQuery: "", revealed: {}, logScale: false, compareOn: false, compareProperty: "", compareA: [], compareB: [], dynamicProperties: [], customHistograms: [[]], dynamicHistogramIndex: 0, histogramTab: "across", expandedHistograms: {}, quickQueryKey: "", quickQuery: { property: "", pending: null, side: "" }, quickMarks: {}, zoomedHistograms: {}, syslogStart: null, syslogEnd: null, syslogPending: null, folderLookup: "", pendingRunFolder: "" };
   var view = { properties: {}, favourites: [], histogramProperties: [], customHistograms: [[]] };
   var VIEW_URL = "http://127.0.0.1:8766/view";
   var BUILD_URL = "http://127.0.0.1:8766/build";
@@ -3024,49 +3080,99 @@
     return overlay;
   }
 
-  function drawHistograms(host, series, scope) {
+  function seriesValues(series, name) {
+    for (var i = 0; i < (series || []).length; i++) {
+      if (series[i].name === name) return series[i].values || [];
+    }
+    return [];
+  }
+
+  function appendHistogramMetrics(block, values, side) {
+    var metrics = document.createElement("p");
+    metrics.className = "hist-metrics";
+    metrics.textContent = (side ? side + "  " : "") + histogramMetricsText(values);
+    block.appendChild(metrics);
+  }
+
+  function appendHistogramChart(block, values, title, key, side) {
+    var chart = document.createElement("div");
+    chart.className = "chart";
+    chart.innerHTML = histogram(values, title, state.logScale ? "log" : "linear", zoomRangeFor(key, values), histogramHeight(!!side));
+    var svg = chart.querySelector("svg");
+    if (svg) {
+      attachHistogramPointer(svg);
+      attachQuickQuery(svg, key, title);
+    }
+    block.appendChild(chart);
+    return chart;
+  }
+
+  function combinedSeries(series, seriesB) {
+    var out = [];
+    var seen = {};
+    function take(list) {
+      for (var i = 0; i < (list || []).length; i++) {
+        var id = (list[i].source || "") + "\n" + list[i].name;
+        if (seen[id]) continue;
+        seen[id] = true;
+        out.push(list[i]);
+      }
+    }
+    take(series);
+    take(seriesB);
+    return out;
+  }
+
+  function drawHistograms(host, series, scope, seriesB) {
     host.innerHTML = "";
     var drawn = 0;
     var bootDrawn = {};
-    for (var i = 0; i < series.length; i++) {
-      if (isHidden(series[i].source || series[i].name)) continue;
-      if (!series[i].values.length) continue;
-      if (isIpmiSel(series[i].source || "")) {
-        if (bootDrawn[series[i].source]) continue;
-        bootDrawn[series[i].source] = true;
-        drawBootHistogram(host, series, series[i].source, scope);
+    var compare = !!seriesB;
+    var listed = compare ? combinedSeries(series, seriesB) : series;
+    for (var i = 0; i < listed.length; i++) {
+      if (isHidden(listed[i].source || listed[i].name)) continue;
+      var valuesA = compare ? seriesValues(series, listed[i].name) : listed[i].values;
+      var valuesB = compare ? seriesValues(seriesB, listed[i].name) : [];
+      if (!valuesA.length && !valuesB.length) continue;
+      if (isIpmiSel(listed[i].source || "")) {
+        if (bootDrawn[listed[i].source]) continue;
+        bootDrawn[listed[i].source] = true;
+        drawBootHistogram(host, series, listed[i].source, scope, seriesB);
         drawn += 1;
         continue;
       }
       var block = document.createElement("div");
       block.className = "panel histogram-card";
       var title = document.createElement("h3");
-      title.textContent = series[i].name;
-      var metrics = document.createElement("p");
-      metrics.className = "hist-metrics";
-      metrics.textContent = histogramMetricsText(series[i].values);
-      var chart = document.createElement("div");
-      chart.className = "chart";
-      chart.innerHTML = histogram(series[i].values, series[i].name, state.logScale ? "log" : "linear", zoomRangeFor(scope + ":" + series[i].name, series[i].values));
-      var svg = chart.querySelector("svg");
-      if (svg) {
-        attachHistogramPointer(svg);
-        attachQuickQuery(svg, scope + ":" + series[i].name, series[i].name);
-      }
+      title.textContent = listed[i].name;
       block.appendChild(title);
-      block.appendChild(metrics);
-      addHistogramTools(block, chart, scope + ":" + series[i].name, series[i].name);
-      block.appendChild(chart);
-      bindHistogramCard(block, chart, scope + ":" + series[i].name);
+      var key = scope + ":" + listed[i].name;
+      var chart;
+      if (compare) {
+        appendHistogramMetrics(block, valuesA, "A");
+        chart = document.createElement("div");
+        chart.className = "chart";
+        addHistogramTools(block, chart, key, listed[i].name);
+        chart = appendHistogramChart(block, valuesA, listed[i].name, key, "A");
+        appendHistogramMetrics(block, valuesB, "B");
+        appendHistogramChart(block, valuesB, listed[i].name, key, "B");
+      } else {
+        appendHistogramMetrics(block, valuesA, "");
+        chart = document.createElement("div");
+        chart.className = "chart";
+        addHistogramTools(block, chart, key, listed[i].name);
+        chart = appendHistogramChart(block, valuesA, listed[i].name, key, "");
+      }
+      bindHistogramCard(block, chart, key);
       host.appendChild(block);
       drawn += 1;
     }
     if (!drawn) host.textContent = "No numeric property values for this classname.";
   }
 
-  function drawBootHistogram(host, series, source, scope) {
+  function bootOverlayFor(series, source) {
     var overlay = [];
-    for (var i = 0; i < series.length; i++) {
+    for (var i = 0; i < (series || []).length; i++) {
       if (series[i].source !== source || !series[i].values.length) continue;
       overlay.push({
         name: series[i].name,
@@ -3074,11 +3180,10 @@
         color: OVERLAY_COLORS[overlay.length % OVERLAY_COLORS.length]
       });
     }
-    if (!overlay.length) return;
-    var block = document.createElement("div");
-    block.className = "panel histogram-card";
-    var title = document.createElement("h3");
-    title.textContent = source;
+    return overlay;
+  }
+
+  function appendBootChart(block, overlay, key, side) {
     var legend = document.createElement("ul");
     legend.className = "boot-legend";
     var allValues = [];
@@ -3087,23 +3192,45 @@
       var swatch = document.createElement("span");
       swatch.style.background = overlay[n].color;
       entry.appendChild(swatch);
-      entry.appendChild(document.createTextNode(overlay[n].name + "  " + histogramMetricsText(overlay[n].values)));
+      entry.appendChild(document.createTextNode((side ? side + " " : "") + overlay[n].name + "  " + histogramMetricsText(overlay[n].values)));
       legend.appendChild(entry);
       allValues = allValues.concat(overlay[n].values);
     }
     var chart = document.createElement("div");
     chart.className = "chart";
-    var key = scope + ":" + source;
-    chart.innerHTML = overlayHistogram(overlay, state.logScale ? "log" : "linear", zoomRangeFor(key, allValues));
+    chart.innerHTML = overlayHistogram(overlay, state.logScale ? "log" : "linear", zoomRangeFor(key, allValues), histogramHeight(!!side));
     var svg = chart.querySelector("svg");
-    if (svg) {
+    if (svg && overlay.length) {
       attachHistogramPointer(svg);
       attachQuickQuery(svg, key, overlay[0].name);
     }
-    block.appendChild(title);
     block.appendChild(legend);
-    addHistogramTools(block, chart, key, overlay[0].name);
     block.appendChild(chart);
+    return chart;
+  }
+
+  function drawBootHistogram(host, series, source, scope, seriesB) {
+    var overlay = bootOverlayFor(series, source);
+    var overlayB = seriesB ? bootOverlayFor(seriesB, source) : [];
+    if (!overlay.length && !overlayB.length) return;
+    var block = document.createElement("div");
+    block.className = "panel histogram-card";
+    var title = document.createElement("h3");
+    title.textContent = source;
+    block.appendChild(title);
+    var key = scope + ":" + source;
+    var chart;
+    if (seriesB) {
+      chart = document.createElement("div");
+      chart.className = "chart";
+      addHistogramTools(block, chart, key, overlay.length ? overlay[0].name : source);
+      chart = appendBootChart(block, overlay, key, "A");
+      appendBootChart(block, overlayB, key, "B");
+    } else {
+      chart = appendBootChart(block, overlay, key, "");
+      addHistogramTools(block, chart, key, overlay.length ? overlay[0].name : source);
+      block.insertBefore(block.querySelector(".histogram-tools"), chart);
+    }
     bindHistogramCard(block, chart, key);
     host.appendChild(block);
   }
@@ -3144,10 +3271,15 @@
       if (zoomButton) zoomButton.hidden = true;
       setToolIcon(button, "Quick query on", TOOL_ICONS.queryOn);
       button.classList.add("is-active");
-      if (chart.hidden) {
-        chart.hidden = false;
+      var card = block.parentNode;
+      var charts = card && card.querySelectorAll ? card.querySelectorAll(".chart") : [];
+      var hiddenChart = chart && chart.hidden;
+      for (var c = 0; c < charts.length; c++) if (charts[c].hidden) hiddenChart = true;
+      if (hiddenChart) {
+        if (chart) chart.hidden = false;
+        for (var h = 0; h < charts.length; h++) charts[h].hidden = false;
         state.expandedHistograms[key] = true;
-        block.classList.add("is-expanded");
+        if (card && card.classList) card.classList.add("is-expanded");
       }
     });
     block.appendChild(button);
@@ -3322,24 +3454,33 @@
     });
   }
 
+  function setCardChartsHidden(block, hidden) {
+    var charts = block.querySelectorAll(".chart");
+    for (var i = 0; i < charts.length; i++) charts[i].hidden = hidden;
+  }
+
   function bindHistogramCard(block, chart, key) {
     var expanded = !!state.expandedHistograms[key];
     if (chart) chart.hidden = !expanded;
+    setCardChartsHidden(block, !expanded);
     if (expanded) block.classList.add("is-expanded");
-    if (chart) {
-      chart.addEventListener("click", function (event) {
+    var charts = block.querySelectorAll(".chart");
+    for (var c = 0; c < charts.length; c++) {
+      charts[c].addEventListener("click", function (event) {
         event.stopPropagation();
       });
     }
     block.addEventListener("click", function (event) {
       var node = event.target;
       while (node && node !== block) {
-        if (node === chart || (node.tagName && node.tagName.toLowerCase() === "button")) return;
+        if ((node.classList && node.classList.contains("chart")) || (node.tagName && node.tagName.toLowerCase() === "button")) return;
         node = node.parentNode;
       }
-      var open = chart ? !chart.hidden : block.classList.contains("is-expanded");
+      var first = block.querySelector(".chart");
+      var open = first ? !first.hidden : block.classList.contains("is-expanded");
       var next = histogramCardToggle(open, false, state.quickQueryKey === key);
       if (chart) chart.hidden = !next;
+      setCardChartsHidden(block, !next);
       if (next) {
         state.expandedHistograms[key] = true;
         block.classList.add("is-expanded");
@@ -3361,11 +3502,11 @@
     return OVERLAY_COLORS[0];
   }
 
-  function renderDynamicHistograms(host, series) {
+  function renderDynamicHistograms(host, series, seriesB) {
     if (!host) return;
     host.innerHTML = "";
     var histograms = state.customHistograms && state.customHistograms.length ? state.customHistograms : [[]];
-    for (var i = 0; i < histograms.length; i++) renderDynamicHistogram(host, series, i);
+    for (var i = 0; i < histograms.length; i++) renderDynamicHistogram(host, series, i, seriesB);
     var addHistogram = document.createElement("button");
     addHistogram.type = "button";
     addHistogram.className = "dynamic-add-histogram";
@@ -3380,7 +3521,46 @@
     host.appendChild(addHistogram);
   }
 
-  function renderDynamicHistogram(host, series, histogramIndex) {
+  function customPlotted(series, selected) {
+    var plotted = [];
+    var byName = {};
+    for (var s = 0; s < (series || []).length; s++) byName[series[s].name] = series[s];
+    for (var n = 0; n < selected.length; n++) {
+      if (!propertyShown(view, selected[n])) continue;
+      if (isIpmiSel(selected[n])) {
+        var bootPlot = customIpmiPlot(series, selected[n]);
+        for (var b = 0; b < bootPlot.length; b++) plotted.push(bootPlot[b]);
+        continue;
+      }
+      var item = byName[selected[n]];
+      if (!item || !item.values.length) continue;
+      plotted.push({ name: item.name, values: item.values, color: seriesColor(item.name, selected) });
+    }
+    return plotted;
+  }
+
+  function appendOverlayChart(block, plotted, key, side) {
+    var chart = document.createElement("div");
+    chart.className = "chart";
+    var overlayValues = [];
+    for (var ov = 0; ov < plotted.length; ov++) overlayValues = overlayValues.concat(plotted[ov].values);
+    chart.innerHTML = overlayHistogram(plotted, state.logScale ? "log" : "linear", zoomRangeFor(key, overlayValues), histogramHeight(!!side));
+    var svg = chart.querySelector("svg");
+    if (svg && plotted.length) {
+      attachHistogramPointer(svg);
+      attachQuickQuery(svg, key, plotted[0].name);
+    }
+    if (side) {
+      var label = document.createElement("p");
+      label.className = "hist-metrics";
+      label.textContent = side;
+      block.appendChild(label);
+    }
+    block.appendChild(chart);
+    return chart;
+  }
+
+  function renderDynamicHistogram(host, series, histogramIndex, seriesB) {
     if (!host) return;
     var block = document.createElement("div");
     block.className = "panel dynamic-histogram histogram-card";
@@ -3448,19 +3628,18 @@
       }
       block.appendChild(legend);
     }
-    if (plotted.length) {
-      var chart = document.createElement("div");
-      chart.className = "chart";
-      var overlayValues = [];
-      for (var ov = 0; ov < plotted.length; ov++) overlayValues = overlayValues.concat(plotted[ov].values);
-      chart.innerHTML = overlayHistogram(plotted, state.logScale ? "log" : "linear", zoomRangeFor(scope + ":dynamic", overlayValues));
-      var svg = chart.querySelector("svg");
-      if (svg) {
-        attachHistogramPointer(svg);
-        attachQuickQuery(svg, scope + ":dynamic:" + histogramIndex, plotted[0].name);
+    var plottedB = seriesB ? customPlotted(seriesB, selected) : [];
+    if (plotted.length || plottedB.length) {
+      var key = scope + ":dynamic:" + histogramIndex;
+      var toolChart = document.createElement("div");
+      toolChart.className = "chart";
+      addHistogramTools(block, toolChart, key, plotted.length ? plotted[0].name : (plottedB[0] && plottedB[0].name) || "");
+      if (seriesB) {
+        appendOverlayChart(block, plotted, key, "A");
+        appendOverlayChart(block, plottedB, key, "B");
+      } else {
+        appendOverlayChart(block, plotted, key, "");
       }
-      addHistogramTools(block, chart, scope + ":dynamic:" + histogramIndex, plotted[0].name);
-      block.appendChild(chart);
     }
     bindHistogramCard(block, block.querySelector(".chart"), scope + ":dynamic:" + histogramIndex);
     host.appendChild(block);
@@ -3525,6 +3704,86 @@
     if (popup) popup.hidden = true;
   }
 
+  function renderComparedHistograms(dynamicHost, shownHost, runs, sel, scope) {
+    if (!state.compareOn || !state.compareProperty) {
+      var series = numericSeries(runs, sel && sel.kind, sel && sel.value);
+      renderDynamicHistograms(dynamicHost, series);
+      drawHistograms(shownHost, series, scope);
+      return;
+    }
+    var runsA = runsForCompare(runs, state.compareProperty, state.compareA);
+    var runsB = runsForCompare(runs, state.compareProperty, state.compareB);
+    var seriesA = numericSeries(runsA, sel && sel.kind, sel && sel.value);
+    var seriesB = numericSeries(runsB, sel && sel.kind, sel && sel.value);
+    renderDynamicHistograms(dynamicHost, seriesA, seriesB);
+    drawHistograms(shownHost, seriesA, scope, seriesB);
+  }
+
+  function closeComparePopup() {
+    var popup = byId("compare-popup");
+    if (popup) popup.hidden = true;
+    var trigger = byId("compare-histograms");
+    if (trigger) trigger.setAttribute("aria-expanded", "false");
+  }
+
+  function paintComparePopup() {
+    var select = byId("compare-property");
+    var host = byId("compare-values");
+    if (!select || !host) return;
+    var names = suiteCompareNames(data.runs || []);
+    select.innerHTML = "";
+    for (var i = 0; i < names.length; i++) {
+      var option = document.createElement("option");
+      option.value = names[i];
+      option.textContent = names[i];
+      select.appendChild(option);
+    }
+    if (state.compareProperty) select.value = state.compareProperty;
+    else if (names.length) state.compareProperty = names[0];
+    host.innerHTML = "";
+    var values = suiteCompareValues(data.runs || [], select.value || state.compareProperty);
+    for (var v = 0; v < values.length; v++) {
+      var row = document.createElement("div");
+      row.className = "compare-value";
+      var label = document.createElement("span");
+      label.textContent = values[v];
+      row.appendChild(label);
+      row.appendChild(compareAssignButton(values[v], "A"));
+      row.appendChild(compareAssignButton(values[v], "B"));
+      host.appendChild(row);
+    }
+  }
+
+  function compareAssignButton(value, side) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = side;
+    var chosen = side === "A" ? state.compareA : state.compareB;
+    if (chosen.indexOf(value) >= 0) button.className = "is-active";
+    button.addEventListener("click", function () {
+      var target = side === "A" ? state.compareA : state.compareB;
+      var other = side === "A" ? state.compareB : state.compareA;
+      var at = target.indexOf(value);
+      if (at >= 0) target.splice(at, 1);
+      else target.push(value);
+      var otherAt = other.indexOf(value);
+      if (otherAt >= 0) other.splice(otherAt, 1);
+      state.compareOn = state.compareA.length > 0 || state.compareB.length > 0;
+      paintComparePopup();
+      render();
+    });
+    return button;
+  }
+
+  function openComparePopup() {
+    var popup = byId("compare-popup");
+    if (!popup) return;
+    paintComparePopup();
+    popup.hidden = false;
+    var trigger = byId("compare-histograms");
+    if (trigger) trigger.setAttribute("aria-expanded", "true");
+  }
+
   function render() {
     var runs = data.runs || [];
     var index = runIndex();
@@ -3549,13 +3808,9 @@
     var typeLabel = sel ? sel.value : "classname";
     byId("trend-caption").textContent = "Histograms of numeric properties for " + typeLabel + ". Each x-axis runs from the smallest to the largest value in that histogram, including every run with this classname.";
     renderStats(trendPoints);
-    var across = numericSeries(runs, sel && sel.kind, sel && sel.value);
-    renderDynamicHistograms(byId("dynamic-trend"), across);
-    drawHistograms(byId("trend"), across, "across");
+    renderComparedHistograms(byId("dynamic-trend"), byId("trend"), runs, sel, "across");
     renderPropertyChanges(runs, sel && sel.kind, sel && sel.value);
-    var current = numericSeries([run], sel && sel.kind, sel && sel.value);
-    renderDynamicHistograms(byId("dynamic-run"), current);
-    drawHistograms(byId("run-charts"), current, "run");
+    renderComparedHistograms(byId("dynamic-run"), byId("run-charts"), [run], sel, "run");
     renderTests(run);
   }
 
@@ -3588,11 +3843,30 @@
       closeRunPopup();
       closePropertyPopup();
       closeDynamicPopup();
+      closeComparePopup();
     }
   });
   on(byId("dynamic-close"), "click", closeDynamicPopup);
   on(byId("dynamic-backdrop"), "click", closeDynamicPopup);
   on(byId("property-visibility"), "click", openPropertyPopup);
+  on(byId("compare-histograms"), "click", openComparePopup);
+  on(byId("compare-close"), "click", closeComparePopup);
+  on(byId("compare-backdrop"), "click", closeComparePopup);
+  on(byId("compare-off"), "click", function () {
+    state.compareOn = false;
+    state.compareA = [];
+    state.compareB = [];
+    closeComparePopup();
+    render();
+  });
+  on(byId("compare-property"), "change", function () {
+    state.compareProperty = this.value;
+    state.compareA = [];
+    state.compareB = [];
+    state.compareOn = false;
+    paintComparePopup();
+    render();
+  });
   on(byId("property-close"), "click", closePropertyPopup);
   on(byId("property-backdrop"), "click", closePropertyPopup);
   function applyHistogramTab() {

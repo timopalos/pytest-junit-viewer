@@ -64,6 +64,19 @@ def render_page() -> str:
 <section id="histogram-tabs" class="histogram-tabs">
 <div class="chart-actions">
 <button type="button" id="property-visibility" aria-haspopup="dialog" aria-expanded="false">Properties visibility</button>
+<button type="button" id="compare-histograms" aria-haspopup="dialog" aria-expanded="false">Compare</button>
+</div>
+<div id="compare-popup" class="run-popup" hidden>
+<div class="run-backdrop" id="compare-backdrop"></div>
+<div class="run-dialog" role="dialog" aria-label="Compare histograms">
+<div class="run-dialog-head">
+<strong>Compare</strong>
+<button type="button" id="compare-close">Close</button>
+</div>
+<label>Suite property <select id="compare-property"></select></label>
+<div id="compare-values"></div>
+<button type="button" id="compare-off">Comparison off</button>
+</div>
 </div>
 <div id="property-popup" class="run-popup" hidden>
 <div class="run-backdrop" id="property-backdrop"></div>
