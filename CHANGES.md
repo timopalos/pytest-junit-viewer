@@ -1,5 +1,22 @@
 # Changes
 
+## 0.2.73
+
+Each ipmi_sel property keeps its own Boot State counts.
+
+- Properties that end in `ipmi_sel` with different prefixes, such as `H1_13.ipmi_sel` and `pcbu63-s1-mgmt.postboot.PH1_13.ipmi_sel`, are counted separately.
+- A series count uses only that property's Boot State times. It does not add the other prefix.
+- The shown-property histogram and the custom histogram, on Across runs and This run, use the separate counts.
+
+### Regression
+
+- 0.2.72 named boot series only by the transition, so two `ipmi_sel` prefixes that shared a transition were combined into one series. A sample with gaps 22s and 5s became one series with both values.
+
+### Verification
+
+- `python -m pytest`: 58 passed.
+- Before the fix, `H1_13.ipmi_sel` held both 22 and 5, and the other prefix had no series. After the fix, each prefix showed count 1: 22s for `H1_13.ipmi_sel` and 5s for `pcbu63-s1-mgmt.postboot.PH1_13.ipmi_sel`, on the shown-property and custom histograms, Across runs and This run.
+
 ## 0.2.72
 
 Boot State series measure each consecutive step.

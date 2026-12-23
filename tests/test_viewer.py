@@ -2112,3 +2112,45 @@ def test_ipmi_sel_histogram_uses_boot_state_step_times():
     ]
     assert len({item["color"] for item in custom}) == 4
     assert "customIpmiPlot" in html
+
+
+def test_ipmi_sel_prefixes_are_counted_separately():
+    def sel(gap):
+        return "&#10;".join(
+            [
+                "1 | 12/22/26 | 11:47:09 UTC | OEM | 0xA0 - Boot State 0x0002 | Asserted",
+                f"2 | 12/22/26 | 11:47:{9 + gap:02d} UTC | OEM | 0xA0 - Boot State 0x0003 | Asserted",
+            ]
+        )
+
+    report = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<testsuite name="pytest" tests="1" timestamp="2026-12-22T11:47:09" hostname="bench">\n'
+        '  <testcase classname="bench" name="test_boot" time="0.01">\n'
+        "    <properties>\n"
+        f'      <property name="H1_13.ipmi_sel" value="{sel(22)}"/>\n'
+        f'      <property name="pcbu63-s1-mgmt.postboot.PH1_13.ipmi_sel" value="{sel(5)}"/>\n'
+        "    </properties>\n"
+        "  </testcase>\n"
+        "</testsuite>\n"
+    )
+    model = _run_page_script(
+        "buildModel",
+        {"files": [{"path": "evidence/boot/junit.xml", "text": report}]},
+    )
+    series = _run_page_script(
+        "numericSeries",
+        {"runs": model["runs"], "kind": "classname", "value": "bench"},
+    )
+    by_source = {}
+    for item in series:
+        by_source.setdefault(item["source"], []).append(item)
+    assert by_source["H1_13.ipmi_sel"][0]["values"] == [22]
+    assert by_source["pcbu63-s1-mgmt.postboot.PH1_13.ipmi_sel"][0]["values"] == [5]
+    first = _run_page_script("customIpmiPlot", {"series": series, "name": "H1_13.ipmi_sel"})
+    second = _run_page_script(
+        "customIpmiPlot",
+        {"series": series, "name": "pcbu63-s1-mgmt.postboot.PH1_13.ipmi_sel"},
+    )
+    assert first[0]["values"] == [22]
+    assert second[0]["values"] == [5]

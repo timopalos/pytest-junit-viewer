@@ -826,11 +826,12 @@
     var series = {};
     var order = [];
     function add(name, number, source) {
-      if (!series[name]) {
-        series[name] = { values: [], source: source || name };
-        order.push(name);
+      var key = source && source !== name ? source + "\n" + name : name;
+      if (!series[key]) {
+        series[key] = { name: name, values: [], source: source || name };
+        order.push(key);
       }
-      series[name].values.push(number);
+      series[key].values.push(number);
     }
     var list = runs || [];
     for (var i = 0; i < list.length; i++) {
@@ -859,7 +860,7 @@
     }
     var result = [];
     for (var s = 0; s < order.length; s++) {
-      result.push({ name: order[s], values: series[order[s]].values, source: series[order[s]].source });
+      result.push({ name: series[order[s]].name, values: series[order[s]].values, source: series[order[s]].source });
     }
     return result;
   }
