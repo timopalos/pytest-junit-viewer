@@ -1,5 +1,23 @@
 # Changes
 
+## 0.2.71
+
+A custom histogram separates ipmi_sel Boot State series.
+
+- The shown-property histogram already drew each hex series in its own color with a legend.
+- A custom histogram that included `pcbu63-s1-mgmt.postboot.PH1_13.ipmi_sel` still drew one blue series named by the property, with no hex legend.
+- That custom histogram now uses the same hex series, colors, and legend on Across runs and This run.
+- A saved custom histogram that already selected the property draws the separated series.
+
+### Regression
+
+- 0.2.70 colored the shown-property ipmi_sel histogram, but the custom histogram path still plotted the property as one series and gave every boot series the same color.
+
+### Verification
+
+- `python -m pytest`: 57 passed.
+- For `pcbu63-s1-mgmt.postboot.PH1_13.ipmi_sel`, Across runs, This run, the shown-property histogram, and the custom histogram all listed `0x0003`, `0x0004`, `0x0005`, and `0x0006`. The custom chart bars used four colors.
+
 ## 0.2.70
 
 Boot State series share one colored ipmi_sel histogram.

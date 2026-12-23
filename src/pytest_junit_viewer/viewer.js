@@ -1942,6 +1942,7 @@
     quickQueryHoverValue: quickQueryHoverValue,
     overlayHistogram: overlayHistogram,
     bootOverlay: bootOverlay,
+    customIpmiPlot: customIpmiPlot,
     overlayChoices: overlayChoices,
     normalizeView: normalizeView,
     rebuildRunXml: rebuildRunXml
@@ -2989,6 +2990,20 @@
     });
   }
 
+  function customIpmiPlot(series, name) {
+    var plotted = [];
+    var list = series || [];
+    for (var i = 0; i < list.length; i++) {
+      if (!list[i] || list[i].source !== name || !list[i].values || !list[i].values.length) continue;
+      plotted.push({
+        name: list[i].name,
+        values: list[i].values,
+        color: OVERLAY_COLORS[plotted.length % OVERLAY_COLORS.length]
+      });
+    }
+    return plotted;
+  }
+
   function bootOverlay(series) {
     var overlay = [];
     var list = series || [];
@@ -3382,10 +3397,8 @@
     for (var n = 0; n < selected.length; n++) {
       if (!propertyShown(view, selected[n])) continue;
       if (isIpmiSel(selected[n])) {
-        for (var b = 0; b < series.length; b++) {
-          if (series[b].source !== selected[n] || !series[b].values.length) continue;
-          plotted.push({ name: series[b].name, values: series[b].values, color: seriesColor(series[b].name, selected) });
-        }
+        var bootPlot = customIpmiPlot(series, selected[n]);
+        for (var b = 0; b < bootPlot.length; b++) plotted.push(bootPlot[b]);
         continue;
       }
       var item = byName[selected[n]];
@@ -3396,6 +3409,25 @@
       var legend = document.createElement("ul");
       legend.className = "dynamic-legend";
       for (var p = 0; p < selected.length; p++) {
+        if (isIpmiSel(selected[p])) {
+          var bootLegend = customIpmiPlot(series, selected[p]);
+          for (var h = 0; h < bootLegend.length; h++) {
+            var bootEntry = document.createElement("li");
+            var bootSwatch = document.createElement("span");
+            bootSwatch.style.background = bootLegend[h].color;
+            bootEntry.appendChild(bootSwatch);
+            bootEntry.appendChild(document.createTextNode(bootLegend[h].name + "  " + histogramMetricsText(bootLegend[h].values)));
+            if (h === bootLegend.length - 1) bootEntry.appendChild(dynamicRemoveButton(selected[p], histogramIndex));
+            legend.appendChild(bootEntry);
+          }
+          if (!bootLegend.length) {
+            var emptyEntry = document.createElement("li");
+            emptyEntry.appendChild(document.createTextNode(selected[p]));
+            emptyEntry.appendChild(dynamicRemoveButton(selected[p], histogramIndex));
+            legend.appendChild(emptyEntry);
+          }
+          continue;
+        }
         var entry = document.createElement("li");
         var plottedItem = null;
         for (var q = 0; q < plotted.length; q++) if (plotted[q].name === selected[p]) plottedItem = plotted[q];

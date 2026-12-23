@@ -1696,6 +1696,7 @@ else if (process.argv[2] === "histogramZoomRange") result = context.JUnitViewer.
 else if (process.argv[2] === "nextHistogramZoom") result = context.JUnitViewer.nextHistogramZoom(payload.zoomed, payload.hasRange);
 else if (process.argv[2] === "overlayHistogram") result = context.JUnitViewer.overlayHistogram(payload.series, payload.scale);
 else if (process.argv[2] === "bootOverlay") result = context.JUnitViewer.bootOverlay(payload.series);
+else if (process.argv[2] === "customIpmiPlot") result = context.JUnitViewer.customIpmiPlot(payload.series, payload.name);
 else if (process.argv[2] === "overlayChoices") result = context.JUnitViewer.overlayChoices(payload.names, payload.view, payload.selected);
 else if (process.argv[2] === "histogramStats") result = context.JUnitViewer.histogramStats(payload.values);
 else if (process.argv[2] === "barFraction") result = context.JUnitViewer.barFraction(payload.count, payload.peak, payload.logScale);
@@ -2094,3 +2095,10 @@ def test_ipmi_sel_histogram_uses_boot_state_step_times():
         assert color in svg
     html = render_page()
     assert "boot-legend" in html
+    custom = _run_page_script(
+        "customIpmiPlot",
+        {"series": series, "name": "H1_13.ipmi_sel"},
+    )
+    assert [item["name"] for item in custom] == ["0x0003", "0x0004", "0x0005", "0x0006"]
+    assert len({item["color"] for item in custom}) == 4
+    assert "customIpmiPlot" in html
