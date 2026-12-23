@@ -2080,15 +2080,20 @@ def test_ipmi_sel_histogram_uses_boot_state_step_times():
     )
     by_name = {item["name"]: item["values"] for item in series}
     assert "H1_13.ipmi_sel" not in by_name
-    assert by_name["0x0003"] == [22]
-    assert by_name["0x0004"] == [25]
-    assert by_name["0x0005"] == [26]
-    assert by_name["0x0006"] == [28]
+    assert by_name["2 -> 3 (0x0002 -> 0x0003)"] == [22]
+    assert by_name["3 -> 4 (0x0003 -> 0x0004)"] == [3]
+    assert by_name["4 -> 5 (0x0004 -> 0x0005)"] == [1]
+    assert by_name["5 -> 6 (0x0005 -> 0x0006)"] == [2]
     assert by_name["odf_seconds"] == [12]
     overlay = _run_page_script("bootOverlay", {"series": series})
     names = [item["name"] for item in overlay]
     colors = [item["color"] for item in overlay]
-    assert names == ["0x0003", "0x0004", "0x0005", "0x0006"]
+    assert names == [
+        "2 -> 3 (0x0002 -> 0x0003)",
+        "3 -> 4 (0x0003 -> 0x0004)",
+        "4 -> 5 (0x0004 -> 0x0005)",
+        "5 -> 6 (0x0005 -> 0x0006)",
+    ]
     assert len(set(colors)) == 4
     svg = _run_page_script("overlayHistogram", {"series": overlay, "scale": "linear"})
     for color in colors:
@@ -2099,6 +2104,11 @@ def test_ipmi_sel_histogram_uses_boot_state_step_times():
         "customIpmiPlot",
         {"series": series, "name": "H1_13.ipmi_sel"},
     )
-    assert [item["name"] for item in custom] == ["0x0003", "0x0004", "0x0005", "0x0006"]
+    assert [item["name"] for item in custom] == [
+        "2 -> 3 (0x0002 -> 0x0003)",
+        "3 -> 4 (0x0003 -> 0x0004)",
+        "4 -> 5 (0x0004 -> 0x0005)",
+        "5 -> 6 (0x0005 -> 0x0006)",
+    ]
     assert len({item["color"] for item in custom}) == 4
     assert "customIpmiPlot" in html

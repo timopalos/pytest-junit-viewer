@@ -808,12 +808,15 @@
       });
     }
     var series = [];
-    if (!states.length) return series;
-    var origin = states[0].stamp;
     for (var s = 1; s < states.length; s++) {
-      var delta = states[s].stamp - origin;
+      var delta = states[s].stamp - states[s - 1].stamp;
       if (delta < 0) delta += 86400;
-      series.push({ name: states[s].name, seconds: delta });
+      var fromState = parseInt(states[s - 1].name, 16);
+      var toState = parseInt(states[s].name, 16);
+      series.push({
+        name: fromState + " -> " + toState + " (" + states[s - 1].name + " -> " + states[s].name + ")",
+        seconds: delta
+      });
     }
     return series;
   }

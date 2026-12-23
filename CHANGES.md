@@ -1,5 +1,24 @@
 # Changes
 
+## 0.2.72
+
+Boot State series measure each consecutive step.
+
+- Each series is the seconds from one Boot State to the next: 2 to 3, 3 to 4, 4 to 5, 5 to 6, and any further consecutive states in the log.
+- The series name shows the transition and the hex values, for example `2 -> 3 (0x0002 -> 0x0003)`.
+- BIST State lines are still ignored. This still applies only to `ipmi_sel` and prefixed names.
+- The shown-property histogram and the custom histogram, on Across runs and This run, use these step times, colors, and the legend.
+- A saved custom histogram that already selected `ipmi_sel` uses the new step times.
+
+### Regression
+
+- 0.2.69 through 0.2.71 timed each later Boot State from the first Boot State, so the series showed cumulative times such as 22, 25, 26, and 28 instead of the gaps between consecutive states.
+
+### Verification
+
+- `python -m pytest`: 57 passed.
+- The sample produced `2 -> 3 (0x0002 -> 0x0003)` 22s, `3 -> 4 (0x0003 -> 0x0004)` 3s, `4 -> 5 (0x0004 -> 0x0005)` 1s, and `5 -> 6 (0x0005 -> 0x0006)` 2s on the shown-property and custom histograms, Across runs and This run.
+
 ## 0.2.71
 
 A custom histogram separates ipmi_sel Boot State series.
